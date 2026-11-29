@@ -3,13 +3,14 @@ const Metrics = require('../models/metrics');
 function enviarImagen(res, columnName, id) {
 	Metrics.getImageById(id, columnName, (err, imgBuffer) => {
 		if (err) {
-			console.error(`Error al consultar ${columnName} en results:`, err);
+			console.error(`Error al consultar ${columnName} en solucion:`, err);
 			return res.status(500).json({ success: false, error: err.message });
 		}
 		if (!imgBuffer) {
-			return res.status(404).json({ success: false, msg: 'Imagen no encontrada en results' });
+			return res.status(404).json({ success: false, msg: 'Imagen no encontrada en solucion' });
 		}
-		res.set('Content-Type', 'image/png');
+		const contentType = Metrics.detectImageContentType(imgBuffer) || 'image/png';
+		res.set('Content-Type', contentType);
 		res.set('Cache-Control', 'no-store');
 		return res.status(200).send(imgBuffer);
 	});
