@@ -15,7 +15,7 @@ const Metrics = require('./models/metrics');
 const cors = require('cors');
 
 // ORIGENES PERMITIDOS (RECUERDA AGREGAR ORIGEN SI USO UN CLIENTE WEB)
-const allowedOrigins = ['http://localhost:3010', 'http://localhost:5173', 'https://172.20.16.1:3010', 'http://172.20.16.1:3010'];
+const allowedOrigins = ['http://localhost:3010', 'http://localhost:5173', 'https://172.16.184.90:3010', 'http://172.16.185.131:3010'];
 const localNetworkOriginPattern = /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|172\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$/i;
 
 const corsOptions = {
@@ -78,7 +78,7 @@ const dbConfig = new Connection(
 	'127.0.0.1',
 	'root',
 	'1234',
-	'TSCU',
+	'tscu',
 	'3306'
 );
 // ----------------------------------------
