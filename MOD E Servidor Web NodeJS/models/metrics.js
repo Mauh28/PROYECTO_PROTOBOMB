@@ -1,16 +1,43 @@
 const Connection = require('./mySQLConnection');
 
 const connection = new Connection(
-	'127.0.0.1',
-	'root',
-	'1234',
-	'TSCU',
-	'3306'
+	process.env.DB_HOST || '127.0.0.1',
+	process.env.DB_USER || 'root',
+	process.env.DB_PASSWORD !== undefined ? process.env.DB_PASSWORD : '1234',
+	process.env.DB_NAME || 'tscu',
+	process.env.DB_PORT || '3306'
 );
+
+function detectImageContentType(buf) {
+	if (!buf || buf.length < 4) {
+		return null;
+	}
+	if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+		return 'image/png';
+	}
+	if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+		return 'image/jpeg';
+	}
+	if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38) {
+		return 'image/gif';
+	}
+	if (
+		buf.length >= 12 &&
+		buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+		buf.subarray(8, 12).toString('ascii') === 'WEBP'
+	) {
+		return 'image/webp';
+	}
+	return null;
+}
+
+function isValidImageBuffer(buf) {
+	return Boolean(detectImageContentType(buf));
+}
 
 /**
  * Convierte el campo imagen1/imagen2 de MySQL (Buffer binario o string/Buffer Base64)
- * en un Buffer PNG/JPEG listo para enviarse por HTTP.
+ * en un Buffer de imagen listo para enviarse por HTTP.
  */
 function decodeImageBuffer(raw) {
 	if (!raw) {
@@ -22,32 +49,54 @@ function decodeImageBuffer(raw) {
 		return null;
 	}
 
-	const isPng = buf.length >= 4 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
-	const isJpeg = buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
-	if (isPng || isJpeg) {
+	if (isValidImageBuffer(buf)) {
 		return buf;
 	}
 
 	const text = buf.toString('utf8').trim();
 	const cleanB64 = text.includes('base64,') ? text.split('base64,').pop().trim() : text;
-	if (/^[A-Za-z0-9+/=\r\n]+$/.test(cleanB64) && cleanB64.length > 16) {
-		return Buffer.from(cleanB64, 'base64');
+	const compactB64 = cleanB64.replace(/\s+/g, '');
+	if (/^[A-Za-z0-9+/=]+$/.test(compactB64) && compactB64.length > 16) {
+		const decoded = Buffer.from(compactB64, 'base64');
+		if (isValidImageBuffer(decoded)) {
+			return decoded;
+		}
 	}
 
-	return buf;
+	return null;
+}
+
+function extraerPrimeraImagenValida(rows) {
+	for (const row of rows || []) {
+		const imgBuffer = decodeImageBuffer(row.img);
+		if (imgBuffer) {
+			return imgBuffer;
+		}
+		if (row.img) {
+			const preview = (Buffer.isBuffer(row.img) ? row.img : Buffer.from(String(row.img)))
+				.subarray(0, 16)
+				.toString('hex');
+			console.warn(
+				`[metrics] BLOB en result (ID=${row.ID}) no coincide con PNG/JPEG/GIF/WEBP (hex=${preview})`
+			);
+		}
+	}
+	return null;
 }
 
 const metricsModel = {};
 
+metricsModel.detectImageContentType = detectImageContentType;
+metricsModel.decodeImageBuffer = decodeImageBuffer;
+
 metricsModel.getAllResults = (callback) => {
+	// No se selecciona valor_numerico para no exponer la solucion al cliente web
 	const query = `
 		SELECT
-			ID,
-			result,
-			CASE WHEN imagen1 IS NOT NULL AND OCTET_LENGTH(imagen1) > 0 THEN 1 ELSE 0 END AS has_img1,
-			CASE WHEN imagen2 IS NOT NULL AND OCTET_LENGTH(imagen2) > 0 THEN 1 ELSE 0 END AS has_img2
-		FROM results
-		ORDER BY ID ASC
+			id AS ID,
+			CASE WHEN imagen IS NOT NULL AND OCTET_LENGTH(imagen) > 0 THEN 1 ELSE 0 END AS has_img1
+		FROM solucion
+		ORDER BY id ASC
 	`;
 
 	connection.pool.query(query, (err, rows) => {
@@ -56,35 +105,44 @@ metricsModel.getAllResults = (callback) => {
 		}
 		const formatted = (rows || []).map((row) => ({
 			ID: row.ID,
-			result: row.result,
-			info: row.result !== undefined && row.result !== null ? `Resultado: ${row.result}` : null,
+			result: null,
+			info: null,
 			imagen1: row.has_img1 ? { type: 'Buffer', data: [1] } : null,
-			imagen2: row.has_img2 ? { type: 'Buffer', data: [1] } : null
+			imagen2: null
 		}));
 		callback(null, formatted);
 	});
 };
 
-metricsModel.getImageById = (id, columnName, callback) => {
-	const col = columnName === 'imagen2' ? 'imagen2' : 'imagen1';
+metricsModel.getImageById = (id, _columnName, callback) => {
 	const isLatest = String(id).toLowerCase() === 'latest';
 
-	const query = isLatest
-		? `SELECT ID, ${col} AS img FROM results WHERE ${col} IS NOT NULL AND OCTET_LENGTH(${col}) > 0 ORDER BY ID DESC LIMIT 1`
-		: `SELECT ID, ${col} AS img FROM results WHERE ID = ? LIMIT 1`;
+	if (isLatest) {
+		const queryLatest = `
+			SELECT id AS ID, imagen AS img
+			FROM solucion
+			WHERE imagen IS NOT NULL AND OCTET_LENGTH(imagen) > 0
+			ORDER BY id DESC
+			LIMIT 20
+		`;
+		return connection.pool.query(queryLatest, (err, rows) => {
+			if (err) {
+				return callback(err, null);
+			}
+			return callback(null, extraerPrimeraImagenValida(rows));
+		});
+	}
 
-	const params = isLatest ? [] : [id];
-
-	connection.pool.query(query, params, (err, rows) => {
-		if (err) {
-			return callback(err, null);
+	connection.pool.query(
+		'SELECT id AS ID, imagen AS img FROM solucion WHERE id = ? LIMIT 1',
+		[id],
+		(err, rows) => {
+			if (err) {
+				return callback(err, null);
+			}
+			return callback(null, extraerPrimeraImagenValida(rows));
 		}
-		if (!rows || rows.length === 0 || !rows[0].img) {
-			return callback(null, null);
-		}
-		const imgBuffer = decodeImageBuffer(rows[0].img);
-		callback(null, imgBuffer);
-	});
+	);
 };
 
 metricsModel.getSensorData = (callback) => {
@@ -106,12 +164,12 @@ metricsModel.insertSensorData = (dato, callback) => {
 };
 
 metricsModel.saveResult = (paquete, callback) => {
-	const resultVal = paquete?.result ?? -1;
+	const resultVal = paquete?.info ?? paquete?.result ?? -1;
 	const img1 = decodeImageBuffer(paquete?.image1);
 	const img2 = decodeImageBuffer(paquete?.image2);
 
 	connection.pool.query(
-		'INSERT INTO results (result, imagen1, imagen2) VALUES (?, ?, ?)',
+		'INSERT INTO result (info, imagen1, imagen2) VALUES (?, ?, ?)',
 		[resultVal, img1, img2],
 		(err, result) => {
 			if (err) {
