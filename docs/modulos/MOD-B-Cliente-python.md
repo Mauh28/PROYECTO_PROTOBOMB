@@ -16,7 +16,8 @@
 
 **Por cerrar con los módulos vecinos:**
 
-- **Pendiente de B:** corregir `assets/protoboard-base.png` para que coincida con el montaje real y ajustar los trazos sobre esa plantilla. El dibujo actual usa I31, I36, I40, I44 e I47 de izquierda a derecha. Verificar los dos orificios de cada cable antes de fijar las etiquetas del HUD; esas casillas describen el dibujo actual, no una medición del montaje.
+- **Completado en B (plantilla y trazos base):** `assets/protoboard-base.png` ya incluye las separaciones de los rieles de alimentación y `Crear_Imagen_Pre-Armado.py` ajusta los 5 trazos (`I31`, `I36`, `I40`, `I44`, `I47` hacia el riel negativo inferior) para coincidir con los orificios de esa plantilla. Verificar los dos orificios de cada cable con F y C antes de fijar las etiquetas del HUD.
+- **Pendiente visual a futuro en B:** mejorar el diagrama actual (agregar el resto de componentes de la protoboard real como el buzzer, el módulo Bluetooth y el resto de cables; dar curvatura a los cables generados y agregar la parte negra en sus extremos; mejorar la calidad de la imagen evitando secciones pixeladas o con tonos grisáceos distintos al fondo).
 
 - Con F y C: plantilla orientada y tabla común `posición → orificio de señal → orificio de tierra`.
 - Con E: nombres y datos de los eventos de publicación de reglas, consulta del armado listo, entrega de armado y aviso de inicio.
