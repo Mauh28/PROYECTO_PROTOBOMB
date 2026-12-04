@@ -1,6 +1,6 @@
 # MOD C — Arduino, ESP32 y Hardware
 
-Firmware para ESP32 encargado de verificar la continuidad de 5 cables, responder a la app Android por Bluetooth (`INICIAR`), reportar desconexiones en tiempo real al servidor Node.js (`MOD E`) mediante Socket.IO v4 y emitir alertas visuales (LED integrado) y sonoras (buzzer).
+Firmware para ESP32 encargado de verificar la continuidad de 5 cables, responder a la app Android por Bluetooth (`INICIAR`), reportar desconexiones en tiempo real al servidor Node.js (`MOD E`) mediante Socket.IO v4 y emitir avisos sonoros con un único buzzer (corte incorrecto y final de partida).
 
 ## 1. Entorno probado
 - **Sistema Operativo:** Windows 11 (`Windows NT 10.0.26300.0`)
@@ -51,7 +51,7 @@ En la parte superior de `BombaARD_POST_BTv1/BombaARD_POST_BTv1.ino`, ajustar seg
   - Lógica: `LOW` = conectado (`true`), `HIGH` = desconectado (`false`).
 - **Buzzer:** `GPIO 13` → resistencia → base de transistor NPN (buzzer alimentado desde `VIN 5V` y `GND`).
   - Sonido ascendente tipo campana en victoria (`resultado_juego: "victoria"`) y sonido de explosión en derrota (`resultado_juego: "derrota"`).
-- **LED indicador de error:** LED integrado del ESP32 en `GPIO 2` (sin cableado externo). Parpadea 3 veces (1 s encendido / 1 s apagado) al recibir `corte_fallido`.
+- **Sin LEDs:** el montaje no lleva ningún LED, tampoco RGB. El aviso de un corte incorrecto debe ser sonoro, con el mismo buzzer. El firmware actual todavía parpadea el LED integrado de la placa al recibir `corte_fallido`; ese parpadeo no forma parte del juego y debe sustituirse por un aviso corto del buzzer.
 - **Módulo Bluetooth externo (UART2 a `9600` baudios, `SERIAL_8N1`):**
   - `GPIO 16` (RX2 ESP32) → `TX` del módulo Bluetooth.
   - `GPIO 17` (TX2 ESP32) → `RX` del módulo Bluetooth.

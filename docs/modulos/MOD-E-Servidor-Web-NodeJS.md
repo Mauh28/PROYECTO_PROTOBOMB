@@ -4,7 +4,7 @@
 
 **Propósito.** Escuchar a los módulos, guardar armados y resolver cada corte. Node.js es la autoridad de cuándo empieza y termina la partida y de cuánto tiempo queda.
 
-**Stack y estructura actual.** `app.js` monta Express y Socket.IO. `models/estadoJuego.js` gestiona la partida, el reloj y los cortes; `sockets/juegoSocket.js` comunica estado, tiempo y resultados a las salas de HUD y Arduino. El firmware actual sigue enviando a `/users`.
+**Stack y estructura actual.** `app.js` monta Express y Socket.IO. `models/estadoJuego.js` gestiona la partida, el reloj y los cortes; `sockets/juegoSocket.js` recibe `cable_desconectado` desde el firmware y emite avisos diferenciados para HUD y Arduino.
 
 ## Contrato y ciclo de vida
 
@@ -13,7 +13,7 @@
 - Montar las rutas documentadas en [HTTP y Socket.IO](../../AGENTS.md#http-y-socketio) en `app.js`, en el mismo servidor que Socket.IO (`PORT`, por defecto `3010`). Aplicar la migración propuesta para `partida` y `partida_evento`. La lectura de imágenes devuelve `image/png`; los demás intercambios usan JSON.
 - Al arrancar B, guardar el JSON de reglas recibido por socket aunque ya exista una copia. Responder a su consulta indicando si hay un armado listo con imagen y solución. Recibir el PNG y la posición `1`–`5` juntos y avisar a B al iniciar cada partida. Sin solución guardada, no iniciar. Acordar los eventos con B y la lectura de las reglas con F2.
 - `POST /api/juego/iniciar` comprueba que el ID es el del armado en espera y que no hay partida activa ni resultado en pantalla. Lo activa, asigna `vence_en_ms` y registra `inicio`. La continuidad la comprueba Android antes del POST.
-- `POST /api/partidas/:id/cortes` procesa los cortes de la partida activa en orden. Si la posición coincide con la solución, registra victoria. Si no, descuenta tiempo y registra `penalizacion` solo si queda tiempo. Si el descuento llega a cero, registra únicamente `resultado: derrota`. No se aceptan cortes de partidas cerradas.
+- Procesar `cable_desconectado` solo para una partida activa. El firmware envía la posición, no el ID. E compara con la solución guardada y comunica el fallo o resultado por socket. La implementación tiene un máximo de tres errores; confirmar con el equipo cómo se combina con el descuento de tiempo propuesto.
 - El propio servidor registra la derrota al vencer el plazo aunque no llegue ningún corte. El cierre, el resultado y su evento se guardan juntos; emitir un solo resultado. Al leer el estado o procesar un corte, resolver el vencimiento si el plazo ya pasó. No se define una regla especial para cortes al último instante.
 - Tras la pausa de resultado, publicar una nueva vista por `estado_actualizado`; si no hay armado listo, publicar `sin_armado`. Al reiniciar, marcar la partida activa como `cancelada` y registrar `cancelacion` antes de admitir otro inicio. No restaurar su reloj.
 

@@ -1,5 +1,7 @@
 # Contexto del Proyecto — BombaARD_POST_BTv1 (ESP32)
 
+**Documento histórico del firmware HTTP.** Para el montaje, las dependencias y el protocolo vigentes, consultar el [README de MOD C](../README.md). El sketch actual usa Socket.IO; las secciones sobre POST y cola de envíos HTTP describen la versión anterior.
+
 ## Descripción general
 Firmware en [BombaARD_POST_BTv1.ino](BombaARD_POST_BTv1.ino) para ESP32 (DevKit 38 pines) que monitorea un circuito de **5 cables** conectados a `GND` (usando `INPUT_PULLUP`), valida el armado inicial mediante **Bluetooth (UART2)** con Android, notifica al servidor por **HTTP POST** cuando un cable es desconectado y controla un **buzzer** para efectos de sonido.
 

@@ -1,24 +1,15 @@
 # MOD C — Arduino, ESP32 y hardware
 
-[Índice y contratos compartidos](../../AGENTS.md)
+[Contratos compartidos](../../AGENTS.md) · [Instalación, bibliotecas y montaje](../../MOD%20C%20Arduino/README.md)
 
-**Propósito.** Verificar la continuidad de cinco cables, reportar cada corte por posición y emitir sonidos del juego con un solo buzzer.
+El firmware `BombaARD_POST_BTv1.ino` verifica continuidad y comunica posiciones físicas; no identifica colores ni decide qué cable gana. Las posiciones `1`–`5` corresponden respectivamente a GPIO `32`, `25`, `33`, `27`, `26` (`INPUT_PULLUP`; conectado = `LOW`).
 
-**Stack y estructura actual.** `MOD C Arduino/BombaARD_POST_BTv1/BombaARD_POST_BTv1.ino` usa ESP32, Arduino, `HardwareSerial`, Wi-Fi, `HTTPClient` y una cola FreeRTOS. `CONTEXTO.md` en esa carpeta recoge el montaje actual. Las posiciones `1`, `2`, `3`, `4`, `5` corresponden a GPIO `32`, `25`, `33`, `27`, `26`. Se usa `INPUT_PULLUP`: `LOW` es conectado, `HIGH` es desconectado. El buzzer está en GPIO `13`. No se usan LEDs RGB. El software identifica la posición física; no detecta el color.
-
-## Entradas y salidas
-
-| Canal | Contrato |
+| Canal actual | Comportamiento |
 | --- | --- |
-| Bluetooth serie | UART2 a `9600` con RX `16` y TX `17`. Leer `INICIAR\n` y responder `TRUE\n` si los cinco pines están conectados; en otro caso, `FALSE\n`. |
-| Inicio y recuperación | `GET /api/juego/estado` da la partida activa, si existe, y el cursor de eventos. En adelante consultar `GET /api/juego/eventos?despues_de=N` con el token del ESP32. |
-| Corte | Con partida activa, encolar la posición al detectar la transición de conectado a desconectado. Enviar `POST /api/partidas/:id/cortes` con `{"posicion":3}`, un POST a la vez y en orden de detección. |
-| Buzzer | Para `penalizacion`, sonido corto. Para `resultado: derrota`, sonido de explosión. Sin sonido de victoria o cancelación. Disparar por eventos, no también por la respuesta del POST. |
+| Android ↔ ESP32 | UART2 a `9600`, RX `16`, TX `17`. A `INICIAR\n` responde `TRUE\n` si hay continuidad en los cinco cables o `FALSE\n` si falta alguno. |
+| ESP32 → servidor | Socket.IO v4, sala `arduino`, registro `registrar_cliente`. Al detectar una desconexión, encola la posición y envía `cable_desconectado`, por ejemplo `{"posicion":3}`. |
+| Servidor → ESP32 | `estado_actualizado` permite reconocer una partida activa. `corte_fallido` debe producir un aviso corto del buzzer (GPIO 13). Tras observar una partida activa, `resultado_juego` produce campana en victoria o explosión en derrota. El montaje no lleva LEDs. |
 
-Guardar el ID de la partida junto con cada corte en cola. Si se desconectan varios cables juntos, recorrerlos en el orden de lectura del firmware y entregar los cortes en ese orden. Si se reconecta un cable y se vuelve a desconectar, generar otro corte. No mandar cortes fuera de partida. Un `409 partida_no_activa` indica que ese corte ya no corresponde al juego activo. Si falla la red, no reasignar cortes pendientes a otra partida; los reintentos de cortes con entrega incierta se dejan para una revisión posterior.
+**Para la integración:** la cola actual guarda solo posiciones, sin `partida_id`. La marca de partida activa controla el sonido de resultado, no la detección de cortes. Comprobar con E que un corte fuera de partida o pendiente de una partida anterior no altere la siguiente. No añadir un segundo canal HTTP para los cortes. El firmware actual todavía responde a `corte_fallido` con el LED integrado de la placa; sustituirlo por un aviso corto del buzzer, ya que el montaje no lleva LEDs.
 
-## Pendientes del responsable
-
-- [ ] Con el HUD de J1 y Python, verificar que cada posición de la vista orientada corresponde a la entrada física correcta y que su segundo orificio pertenece a la línea común de tierra.
-- [ ] Reemplazar `POST /users` con `{"dato":…}`, etiquetar la cola con el ID y habilitar los cortes solo al sincronizar una partida activa.
-- [ ] Leer eventos por consultas periódicas, retirar la reproducción de prueba en `setup()` y probar sonido corto y derrota por tiempo sin cortar ningún cable.
+**Pendiente con B y F:** con el ESP32 a la izquierda, comprobar en la placa real que los cables de izquierda a derecha activan las posiciones `1` a `5`. Entregar los dos orificios por posición para alinear plantilla y HUD. El mapa de GPIO no identifica por sí solo las casillas de la protoboard.
