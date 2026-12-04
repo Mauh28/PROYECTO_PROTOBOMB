@@ -8,6 +8,8 @@
 
 ## Entradas y salidas
 
+La pantalla de selección Bluetooth es de preparación. Durante el juego nadie debe volver al puente: J1 usa Telegram y el hardware. El código actual busca `INICIAR` en el texto recibido; aún no aplica el comando exacto `/inicia` previsto para J1.
+
 Separar el bot de la lógica del puente en el mismo proyecto Android. Se propone el siguiente contrato interno; no requiere un servidor HTTP en el teléfono.
 
 | Operación | Contrato |

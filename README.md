@@ -4,6 +4,8 @@ Protobomb es un juego escolar cooperativo para dos personas. Una monta cinco cab
 
 ## Cómo se juega
 
+Las únicas pantallas propias del juego son las dos webs: el HUD de J1 y el manual de J2. Los jugadores se comunican por Telegram y J1 actúa sobre la protoboard. Una vez preparados, el cliente Python, el puente Android y el servidor deben funcionar en segundo plano sin que los jugadores tengan que abrirlos ni operarlos.
+
 1. **J1** copia el armado que aparece en su pantalla. Hay cinco cables, uno de cada color: rojo, naranja, amarillo, verde y azul.
 2. **J1** escribe `/inicia` en el chat privado con el bot. El teléfono comprueba por Bluetooth que los cinco cables estén conectados. Si falta alguno, el bot avisa únicamente a J1.
 3. Cuando arranca la partida, el HUD de J1 oculta la imagen y muestra la cuenta regresiva. Se abre el chat a través del bot. **J2** consulta su manual y pregunta a J1 por el orden de los cables.
@@ -25,9 +27,10 @@ El repositorio tiene una integración parcial. Los pasos siguientes distinguen q
 | --- | --- |
 | 1. Servidor y BD | En `MOD E Servidor Web NodeJS/`, ejecutar `npm ci` y `node app.js` con MySQL disponible. El puerto HTTP y Socket.IO predeterminado es `3010`. El SQL versionado pertenece a ejercicios anteriores; la migración de `partida` está pendiente. |
 | 2. ESP32 | Abrir `MOD C Arduino/BombaARD_POST_BTv1/BombaARD_POST_BTv1.ino` con soporte de ESP32 para Arduino. El sketch actual permite probar la continuidad y el buzzer de arranque; los cortes todavía no se validan como jugadas. |
-| 3. Android y Telegram | Abrir `MOD A y D Android y Telegram/AndroidProtobomb/` en Android Studio, usar un teléfono con Bluetooth y emparejar el módulo serie. Mantener abierta la app de puente mientras se juega. Configurar un bot de prueba y los dos chats privados cuando el relay esté implementado. |
-| 4. HUD de J1 | En `MOD F Cliente Web React/CLIENTE_WEB_PRE_ARMADO/my-app/`, ejecutar `npm ci` y `npm run dev`. Configurar `VITE_SERVER_URL` con la dirección del servidor. El HUD actual usa endpoints heredados y muestra tiempo transcurrido. |
-| 5. Generador y manual | `MOD B Cliente python/` y `MOD F2 Cliente Web React/` todavía no tienen aplicaciones ejecutables. Sus responsables deben implementar el generador y publicar el manual antes de la primera prueba completa. |
+| 3. Android y Telegram | Preparar el teléfono y seleccionar el dispositivo Bluetooth antes de jugar. Android reconoce `INICIAR`; el comando objetivo es `/inicia`. Existe un relay Python separado en `TelegramProtomb/comunicacion.py`; acordar con A y D quién leerá los mensajes del bot. |
+| 4. HUD de J1 | En `MOD F Cliente Web React/CLIENTE_WEB_PRE_ARMADO/my-app/`, ejecutar `npm ci` y `npm run dev`. Configurar `VITE_SERVER_URL`. El HUD usa rutas heredadas y un reloj local que baja desde 60 segundos. |
+| 5. Generador | En `MOD B Cliente python/`, instalar las dependencias con `python -m pip install Pillow requests`. `Crear_Imagen_Pre-Armado.py` envía un PNG y una posición aleatoria por HTTP a la dirección configurada en el script. Esta versión termina tras el envío. |
+| 6. Manual de J2 | En `MOD F2 Cliente Web React/`, instalar las dependencias con `npm install` y ejecutar `npm run dev`. El manual React actual consulta el estado y dispone de reglas de demostración; la lectura del JSON publicado por Python sigue pendiente. |
 
 Para la primera integración, usar una red local que permita al teléfono, al ESP32 y a los navegadores llegar al servidor. El acceso a Telegram requiere Internet. Después de implementar los módulos, abrir el HUD y el manual, dejar Python en ejecución y comprobar que aparece el armado antes de enviar `/inicia`. Los tiempos de partida, penalización y pausa final y las reglas oficiales del manual siguen pendientes.
 

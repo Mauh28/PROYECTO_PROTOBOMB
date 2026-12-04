@@ -4,9 +4,13 @@
 
 **Propósito.** Mostrar a J1 el armado que debe copiar, el tiempo restante durante la partida y el resultado final.
 
-**Stack y estructura actual.** React/Vite en `MOD F Cliente Web React/CLIENTE_WEB_PRE_ARMADO/my-app/`. `src/App.jsx` monta `PanelPreArmado.jsx`; `src/services/servidorApi.js` consulta `/estado`, `/imagen1` y `/metrics`. `src/components/Cronometro.jsx` cuenta hacia arriba y reinicia al montarse. `VITE_SERVER_URL` define la dirección del servidor.
+**Stack y estructura actual.** React/Vite en `MOD F Cliente Web React/CLIENTE_WEB_PRE_ARMADO/my-app/`. `src/App.jsx` monta `PanelPreArmado.jsx`; `src/services/servidorApi.js` consulta `/estado`, `/imagen1` y `/metrics`. `src/components/Cronometro.jsx` cuenta hacia abajo desde 60 segundos al montarse, sin sincronizarse con el servidor. `VITE_SERVER_URL` define la dirección del servidor.
 
 ## Entradas y comportamiento visible
+
+El HUD define la orientación que usa J1 para copiar el armado e indica en texto las dos casillas de cada cable. Compartir con B y C la misma referencia de posiciones: la imagen dibujada por Python incluye también el orificio concreto en la línea común de tierra.
+
+Propuesta con B y E: si el servidor entrega el orden de colores del armado mostrado, indicar durante la espera el color junto a cada posición y sus dos casillas. Ocultar ese texto con la imagen al iniciar la partida.
 
 | Entrada | Comportamiento |
 | --- | --- |

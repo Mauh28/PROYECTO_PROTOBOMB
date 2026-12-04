@@ -19,6 +19,6 @@ Guardar el ID de la partida junto con cada corte en cola. Si se desconectan vari
 
 ## Pendientes del responsable
 
-- [ ] Confirmar con Python y J2 qué dos orificios ocupa cada posición en el diagrama de la protoboard.
+- [ ] Con el HUD de J1 y Python, verificar que cada posición de la vista orientada corresponde a la entrada física correcta y que su segundo orificio pertenece a la línea común de tierra.
 - [ ] Reemplazar `POST /users` con `{"dato":…}`, etiquetar la cola con el ID y habilitar los cortes solo al sincronizar una partida activa.
 - [ ] Leer eventos por consultas periódicas, retirar la reproducción de prueba en `setup()` y probar sonido corto y derrota por tiempo sin cortar ningún cable.

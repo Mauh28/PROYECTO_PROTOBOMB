@@ -8,6 +8,8 @@
 
 ## Entradas y salidas
 
+También existe `MOD A y D Android y Telegram/TelegramProtomb/comunicacion.py`, un relay independiente que consulta `/estado` y lee Telegram. A y D deben acordar cómo integrar ese trabajo sin que dos procesos consuman `getUpdates` del mismo bot. El jugador solo usa su chat habitual.
+
 - `getUpdates`: leer `update_id`, `message.chat.id`, `message.chat.type` y `message.text`. Continuar con `offset=update_id+1`. Aceptar solo `chat.type=private` y los dos IDs configurados. Ignorar grupos, remitentes desconocidos y mensajes no textuales.
 - Si el texto es `/inicia` y proviene de J1, llamar a `solicitarInicio()` del [puente Android](MOD-A-App-Android.md#entradas-y-salidas); no reenviar el comando. Si no se inicia, enviar el motivo solo a J1. El `/inicia` de J2 se ignora. No usar Gemini.
 - Para los demás textos, llamar a `consultarEstado()`. Reenviar al otro chat solo si la fase devuelta es `activa`. Ante un fallo de consulta, bloquear el relay. Usar `sendMessage` con `{"chat_id":123,"text":"<texto>"}`; el ID es ilustrativo. Enviar texto plano como mensaje del bot para no adjuntar el perfil del remitente.

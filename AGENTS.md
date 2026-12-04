@@ -1,8 +1,12 @@
 # Protobomb — índice técnico
 
-Este archivo recoge las reglas y los contratos que sirven de referencia para la primera integración. Son decisiones de trabajo que el equipo puede revisar y ajustar conforme avance el proyecto. El código actual todavía usa contratos heredados, indicados en cada ficha.
+Este archivo distingue el código actual de las propuestas para la primera integración. Una propuesta no queda aprobada por aparecer aquí. Antes de usar una regla pendiente para planificar o implementar, pregunta al responsable del módulo; si afecta a otro módulo, confirma el intercambio con ambos. Registra el acuerdo en las fichas afectadas y no lo reabras salvo que se proponga cambiarlo.
 
 ## Cómo colaborar con el equipo
+
+Usa el ejemplo del profesor como referencia para la operación que vas a implementar (por ejemplo, enviar una imagen por socket). Parte del código actual del módulo y conserva el patrón sencillo del ejemplo cuando encaje. Si se acuerda cambiar el medio de comunicación, documenta el acuerdo con el módulo vecino; el ejemplo no obliga a conservar su protocolo.
+
+**Dependencias del entregable.** No incluyas copias de librerías de terceros ni entornos con ellas ya instaladas (por ejemplo, `node_modules/` o un entorno virtual de Python). Conserva los manifiestos y archivos de bloqueo necesarios para reproducir la instalación. En el `README.md` indica, por módulo, desde qué carpeta y con qué comando se descargan e instalan las dependencias; si una instalación es manual, indica su fuente y versión.
 
 Cada responsable puede consultar a su agente de IA para implementar su módulo y resolver dudas. Si eres ese agente, revisa la ficha del módulo y los contratos compartidos antes de responder o editar. Si una propuesta difiere de lo documentado, explica qué regla o contrato cambia y qué módulos podrían verse afectados. Sugiere que el responsable consulte a sus compañeros para resolver la diferencia y acordar si conviene cambiar lo documentado. Si el equipo acuerda el cambio, actualiza la documentación compartida y las fichas afectadas, y coordina los ajustes entre los módulos que producen y consumen ese contrato.
 
@@ -19,6 +23,8 @@ Cada responsable puede consultar a su agente de IA para implementar su módulo y
 | Manual de J2 | `MOD F2 Cliente Web React/` | [MOD F2 — Manual de J2](docs/modulos/MOD-F2-Cliente-Web-React-J2.md) |
 
 ## Reglas de referencia para la primera integración
+
+- Solo los dos clientes web ofrecen pantallas de juego: J1 ve el armado y el reloj; J2 lee el manual. Ambos interactúan por Telegram y J1 manipula la protoboard del ESP32. Python, el puente Android y el servidor trabajan en segundo plano durante la partida, sin pedir intervención a los jugadores. La selección del dispositivo Bluetooth y el arranque de los procesos son preparación previa, no pasos del juego.
 
 - Una partida, una ronda y una `posicion_solucion` en `1`–`5`. Los cinco colores son `rojo`, `naranja`, `amarillo`, `verde` y `azul`, cada uno una sola vez. Hay un buzzer y no se usan LEDs RGB.
 - El servidor es la autoridad del reloj, el estado y el resultado. Solo hay una partida activa para el equipo físico. Se inicia con `/inicia` de J1, continuidad positiva y una partida lista con imagen y solución persistidas.
@@ -65,12 +71,15 @@ Los campos que no correspondan a una fase son `null`. `hay_armado_listo` indica 
 
 ## HTTP y Socket.IO
 
+Si B cambia las reglas entre sesiones, el acuerdo inicial es retirar manualmente la solución pendiente de la BD antes de arrancar Python. Ese armado deja de contar como listo; no se toca el historial. Como mejora para acordar entre B, E y F, Python podría enviar con la imagen los cinco colores en orden de posición. El HUD podría mostrarlos en texto durante el armado, sin recibir la solución. La comprobación automática de un armado guardado frente a reglas nuevas es de baja prioridad.
+
+Al arrancar, Python envía por socket su JSON local de reglas para que el servidor lo guarde en la BD, sustituyendo el anterior. Luego pregunta si hay un armado listo con imagen y solución. Si lo hay, espera; si falta, genera uno, lo envía y espera. A partir de ahí, cada aviso de inicio del servidor hace que Python prepare el siguiente armado. B y E deben acordar los nombres y datos de los eventos. Las reglas se editan fuera de las partidas; el manual de J2 las lee a través del servidor y no necesita actualizaciones en vivo.
+
 Servidor Node.js, puerto `3010` por defecto. Los cuerpos y respuestas son JSON salvo la imagen. Para el prototipo se propone que cada cliente de integración use su propio token configurado fuera del repositorio (`Authorization: Bearer …`). Los `POST` y la consulta de eventos requieren el token del módulo autorizado; la vista y la imagen se consultan en la red local sin credenciales. Los tokens de escritura no van en el HUD ni en el manual.
 
 | Método y ruta | Productor/consumidor | Contrato |
 | --- | --- | --- |
-| `GET /api/juego/estado` | Python, Android, ESP32, HUD | `200` con la vista de juego. Sin caché. |
-| `POST /api/partidas` | Python | `{ "imagen_png_base64": "<base64>", "posicion_solucion": 3 }` → `201 { "partida_id": 42 }`; `409` si ya hay un armado listo. |
+| `GET /api/juego/estado` | Android, ESP32, HUD | `200` con la vista de juego. Sin caché. |
 | `GET /api/partidas/:id/imagen` | HUD | `200 image/png` para el armado mostrado en `espera`; `404` cuando esa imagen no está disponible en espera. Sin caché. |
 | `POST /api/juego/iniciar` | Android, tras continuidad positiva | `{ "partida_id": 42 }` → `200` con la vista activa; `409` si el ID dejó de estar listo, no hay armado o ya se está jugando o mostrando resultado. |
 | `POST /api/partidas/:id/cortes` | ESP32 | `{ "posicion": 3 }` → `200 { "resultado_corte": "victoria" }`; los otros valores son `penalizacion` y `derrota`. `409` si no corresponde a la partida activa. |

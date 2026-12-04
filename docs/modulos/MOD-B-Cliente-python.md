@@ -1,22 +1,23 @@
-# MOD B — App de escritorio (Python)
+# MOD B — Cliente Python
 
 [Índice y contratos compartidos](../../AGENTS.md)
 
-**Propósito.** Mantener un armado listo en el servidor. Para cada armado, permutar los cinco colores, calcular la única posición correcta y renderizar la imagen que verá J1.
+**Actual.** `Crear_Imagen_Pre-Armado.py` ya sortea los colores y dibuja sobre `assets/protoboard-base.png` con Pillow. Envía el PNG y una posición elegida con `randint(1, 5)` por `POST /api/partidas` y termina. Conservar el dibujo; faltan la solución derivada de reglas y el cliente persistente sin interfaz gráfica. Como referencia docente, `Cliente-Python/ClientePython/ClientProject.py` muestra el intercambio por Socket.IO.
 
-**Stack y estructura.** `MOD B Cliente python/` solo contiene `.gitkeep`. Para el prototipo se propone Python 3, Pillow para renderizar y `urllib.request` para HTTP. Separar `generador.py` (reglas y dibujo), `main.py` (bucle y servidor) y `assets/` (plantilla y trazos por posición). Basta un proceso de escritorio en ejecución; no se requiere una interfaz gráfica para la primera integración.
+**Arranque confirmado por Adan.** Conectarse al servidor por socket y enviar siempre el archivo JSON local de reglas: el servidor lo crea en la BD si falta o lo sobrescribe si existe. Después, preguntar al servidor si ya hay un armado listo con imagen y solución. Conservarlo si existe; generar y enviar uno si falta. En ambos casos, quedar a la espera.
 
-## Entradas y salidas
+**Generación.** Usar el mismo procedimiento para el primer armado que falte y para preparar el siguiente cada vez que el servidor avise que empezó una partida:
 
-1. Consultar periódicamente `GET /api/juego/estado`. Si `hay_armado_listo` es `false`, generar el primero o reponer el que se acaba de consumir. Si es `true`, esperar.
-2. Asignar sin repetición `rojo`, `naranja`, `amarillo`, `verde` y `azul` a las posiciones `1` a `5`. Evaluar las mismas reglas y en el mismo orden que el [manual de J2](MOD-F2-Cliente-Web-React-J2.md).
-3. Usar un diagrama base de la protoboard con el circuito armado y sin los cinco cables. Sobreponer cada cable con su color sorteado, de modo que se vean sus dos orificios de conexión. Una posición conserva el mismo trazo y los mismos extremos entre armados; cambia su color. La imagen no señala la solución.
-4. Publicar `POST /api/partidas` con `{"imagen_png_base64":"<base64>","posicion_solucion":3}` y el token de Python. Un `201` confirma que se guardó el armado. Un `409 armado_existente` indica que ya hay un armado listo: volver a consultar antes de generar otro.
+1. Sortear los cinco colores sin repetirlos. Evaluar ese orden con las reglas del archivo JSON mantenido por B para obtener la posición exacta que debe cortarse.
+2. Dibujar los cables sobre la plantilla con la orientación definida por el HUD de J1. Las coordenadas de los cinco trazos están fijas en el código Python; solo cambia el color. Cada trazo muestra sus dos orificios concretos, incluido el de la línea común de tierra. El HUD indica esas mismas casillas en texto.
+3. Enviar al servidor por socket la imagen y la solución del mismo armado. No señalar la solución en la imagen.
 
-Si falla el dibujo o una permutación no da una única solución válida, no publicar. Si el servidor no responde, esperar y consultar el estado antes de repetir la publicación. Python puede dejar lista la siguiente partida mientras la actual está activa; no ordena reinicios ni lee sensores.
+**Reglas y manual.** B edita el JSON fuera de las partidas. El arranque de Python publica los cambios; F2 obtiene las reglas mediante el servidor al abrir el manual. Acordar el formato con E y F2.
 
-## Pendientes del responsable
+**Por cerrar con los módulos vecinos:**
 
-- [ ] Acordar con Hardware los orificios y trazos de las posiciones `1`–`5`; producir la plantilla sin cables.
-- [ ] Obtener las reglas oficiales y comprobar con el responsable del manual que las 120 permutaciones dan una única posición y que ambos módulos coinciden.
-- [ ] Implementar el render y la publicación; demostrar que se repone el armado durante una partida y que no se acumulan armados listos.
+- Con E y F: proponer un campo `orden_colores` con los mismos cinco colores usados para dibujar la imagen, de la posición 1 a la 5. E lo guardaría con ese armado y entregaría al HUD el orden, no la solución. Más adelante, Python podría volver a evaluar el orden guardado y compararlo con la solución persistida. Por ahora, si se editan las reglas, retirar manualmente la solución pendiente antes del próximo arranque.
+
+- Con F y C: plantilla orientada y tabla común `posición → orificio de señal → orificio de tierra`.
+- Con E: nombres y datos de los eventos de publicación de reglas, consulta del armado listo, entrega de armado y aviso de inicio.
+- Con F2: verificar con un mismo orden de colores que el manual conduce a la posición que calculó Python.
