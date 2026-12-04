@@ -40,10 +40,12 @@ Cada responsable puede consultar a su agente de IA para implementar su módulo y
 
 | Tabla | Campos mínimos |
 | --- | --- |
-| `partida` | `id` entero autoincremental; `imagen_armado` binaria PNG; `posicion_solucion` entero `1`–`5`; `estado` (`lista`, `activa`, `victoria`, `derrota`, `cancelada`); `vence_en_ms` entero largo anulable; `resultado_hasta_ms` entero largo anulable. |
+| `partida` | `id` entero autoincremental; `imagen_armado` binaria PNG; `orden_colores` lista de cinco colores; `posicion_solucion` entero `1`–`5`; `estado` (`lista`, `activa`, `victoria`, `derrota`, `cancelada`); `vence_en_ms` entero largo anulable; `resultado_hasta_ms` entero largo anulable. |
 | `partida_evento` | `id` entero autoincremental; `partida_id` FK a `partida`; `tipo`; `datos` JSON. Permite consultar en orden los eventos que no se leyeron en el último intervalo. |
 
-Mantener como máximo una partida `lista` además de la activa. Guardar imagen y solución juntas. Persistir el cambio de partida y sus eventos antes de publicarlos. Las marcas `*_ms` son milisegundos Unix.
+**Prioridad B → E → F:** con el ESP32 a la izquierda y los cables a la derecha, la posición 1 es el cable más a la izquierda y la 5 el más a la derecha. Python envía el orden que dibujó; el servidor guarda imagen, `orden_colores` y solución en la misma fila. Para ese mismo ID, el HUD muestra la imagen y escribe el color y los dos orificios de cada posición, sin recibir la solución.
+
+Mantener como máximo una partida `lista` además de la activa. Persistir el cambio de partida y sus eventos antes de publicarlos. Las marcas `*_ms` son milisegundos Unix.
 
 La **vista de juego** que consumen los clientes tiene esta forma:
 
@@ -52,6 +54,7 @@ La **vista de juego** que consumen los clientes tiene esta forma:
   "fase": "espera",
   "partida_id": 42,
   "imagen_url": "/api/partidas/42/imagen",
+  "orden_colores": ["verde", "azul", "rojo", "amarillo", "naranja"],
   "vence_en_ms": null,
   "resultado": null,
   "servidor_en_ms": 1780000000000,
@@ -63,7 +66,7 @@ La **vista de juego** que consumen los clientes tiene esta forma:
 | `fase` | `partida_id` | Datos visibles |
 | --- | --- | --- |
 | `sin_armado` | `null` | Mensaje de preparación. |
-| `espera` | ID del armado listo | `imagen_url`. |
+| `espera` | ID del armado listo | `imagen_url` y `orden_colores`. |
 | `activa` | ID de la partida activa | `vence_en_ms`; la imagen deja de estar disponible a través de su ruta. |
 | `resultado` | ID de la partida terminada | `resultado`: `victoria` o `derrota`. |
 
@@ -71,7 +74,7 @@ Los campos que no correspondan a una fase son `null`. `hay_armado_listo` indica 
 
 ## HTTP y Socket.IO
 
-Si B cambia las reglas entre sesiones, el acuerdo inicial es retirar manualmente la solución pendiente de la BD antes de arrancar Python. Ese armado deja de contar como listo; no se toca el historial. Como mejora para acordar entre B, E y F, Python podría enviar con la imagen los cinco colores en orden de posición. El HUD podría mostrarlos en texto durante el armado, sin recibir la solución. La comprobación automática de un armado guardado frente a reglas nuevas es de baja prioridad.
+Si B cambia las reglas entre sesiones, retirar manualmente la solución pendiente de la BD antes de arrancar Python. Ese armado deja de contar como listo; no se toca el historial. La comprobación automática de un armado guardado frente a reglas nuevas sigue siendo de baja prioridad.
 
 Al arrancar, Python envía por socket su JSON local de reglas para que el servidor lo guarde en la BD, sustituyendo el anterior. Luego pregunta si hay un armado listo con imagen y solución. Si lo hay, espera; si falta, genera uno, lo envía y espera. A partir de ahí, cada aviso de inicio del servidor hace que Python prepare el siguiente armado. B y E deben acordar los nombres y datos de los eventos. Las reglas se editan fuera de las partidas; el manual de J2 las lee a través del servidor y no necesita actualizaciones en vivo.
 

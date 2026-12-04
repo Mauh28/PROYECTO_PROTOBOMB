@@ -4,7 +4,7 @@
 
 **Propósito.** Mostrar el manual que J2 usa para deducir qué posición debe desconectar J1. B mantiene las reglas en JSON; acordar con B y E cómo obtenerlas de la BD mediante el servidor y presentarlas antes, durante y después de la partida.
 
-**Actual.** `src/main.jsx` monta `ProtobombManual.jsx` en la app React/Vite existente. El manual consulta el estado a través del proxy y contempla reglas de demostración. Adaptar ese componente para cargar las reglas publicadas al abrir la web sin depender del inicio de una partida.
+**Actual.** `src/ProtobombManual.jsx` escucha `estado_actualizado` y busca una imagen del manual, con `/imagen1` como alternativa. Al adaptar la web al JSON de B, no usar la imagen del armado de J1 como manual ni depender del inicio de partida para leer las reglas.
 
 ## Entradas y salidas
 
@@ -15,6 +15,6 @@
 
 ## Pendientes del responsable
 
-- [ ] Obtener las reglas, su prioridad y la referencia visual para numerar las posiciones.
+- [ ] Adaptar `ProtobombManual.jsx` al JSON publicado por B y presentar las reglas en su orden. Reemplazar las referencias «arriba/abajo»: con el ESP32 a la izquierda, el primer cable es el más a la izquierda y el último el más a la derecha.
 - [ ] Redactar y publicar el manual. Verificar con el responsable de Python que la prioridad obtiene la misma solución para cada una de las 120 permutaciones.
 - [ ] Probar que J2 puede leer el manual desde su dispositivo y resolver un armado solo con la descripción de J1.

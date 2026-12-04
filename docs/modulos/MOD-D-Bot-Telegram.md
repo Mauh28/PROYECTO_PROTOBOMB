@@ -17,6 +17,8 @@ También existe `MOD A y D Android y Telegram/TelegramProtomb/comunicacion.py`, 
 
 ## Pendientes del responsable
 
+- [ ] El relay Python actual espera el inicio y luego reenvía sin volver a consultar el estado. Comprobar que un mensaje enviado después del resultado no llega al otro jugador.
+
 - [ ] Configurar el token y los dos IDs privados fuera del código versionado. Revisar las credenciales hardcodeadas y reemplazar las activas antes de usar el bot.
 - [ ] Conservar el polling a Telegram en la app Android, reconocer `/inicia` sin IA y aplicar el control de rol y estado a cada mensaje.
 - [ ] Probar que no hay relay antes ni después de la partida, que J2 no puede iniciar, que la penalización llega solo a J1 y que el resultado llega a ambos.

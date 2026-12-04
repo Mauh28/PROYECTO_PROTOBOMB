@@ -4,11 +4,11 @@
 
 **Propósito.** Escuchar a los módulos, guardar armados y resolver cada corte. Node.js es la autoridad de cuándo empieza y termina la partida y de cuánto tiempo queda.
 
-**Stack y estructura actual.** `MOD E Servidor Web NodeJS/` usa Node.js, Express, Socket.IO y MySQL. El punto de entrada es `app.js`; `routes/gameRoutes.js` y `models/estadoJuego.js` manejan el estado `0`/`1` en memoria. `routes/userRoutes.js`, `routes/metricsRoutes.js` y `script BD.sql` pertenecen al flujo anterior. `app_basic.js` no sirve el juego completo. La ruta antigua `/users` recibe el POST del firmware actual pero intenta guardarlo como lecturas `F1`–`F4`.
+**Stack y estructura actual.** `app.js` monta Express y Socket.IO. `models/estadoJuego.js` gestiona la partida, el reloj y los cortes; `sockets/juegoSocket.js` comunica estado, tiempo y resultados a las salas de HUD y Arduino. El firmware actual sigue enviando a `/users`.
 
 ## Contrato y ciclo de vida
 
-**Integración existente con B:** `routes/partidasRoutes.js` acepta `POST /api/partidas` y `models/solucion.js` guarda imagen y valor numérico en `solucion`. Mantener esta ruta mientras la use el generador actual. La comunicación por socket y el ciclo de partida descritos a continuación son el objetivo.
+**Estado actual con B:** `app.js` monta `POST /api/partidas`. La ruta guarda el PNG y la posición en `solucion` (creada por `script BD.sql`), registra el armado listo y responde `201 { partida_id }`. Las lecturas de imágenes no exponen el valor numérico. Faltan `orden_colores`, publicación de reglas y eventos de B; conservar el POST mientras lo use Python.
 
 - Montar las rutas documentadas en [HTTP y Socket.IO](../../AGENTS.md#http-y-socketio) en `app.js`, en el mismo servidor que Socket.IO (`PORT`, por defecto `3010`). Aplicar la migración propuesta para `partida` y `partida_evento`. La lectura de imágenes devuelve `image/png`; los demás intercambios usan JSON.
 - Al arrancar B, guardar el JSON de reglas recibido por socket aunque ya exista una copia. Responder a su consulta indicando si hay un armado listo con imagen y solución. Recibir el PNG y la posición `1`–`5` juntos y avisar a B al iniciar cada partida. Sin solución guardada, no iniciar. Acordar los eventos con B y la lectura de las reglas con F2.
@@ -21,7 +21,7 @@ En una caída de MySQL, fallar la operación y no emitir éxito. Solo Python pue
 
 ## Pendientes del responsable
 
-- [ ] Acordar con B y F si se guardará también el orden de colores del mismo armado para mostrarlo en el HUD durante la espera. La solución sigue siendo privada.
+- [ ] **Prioridad:** recibir los cinco colores de B, guardarlos en la misma fila que el PNG y la solución, y devolver `orden_colores` con el ID y la imagen correspondiente durante la espera. El HUD no recibe la solución.
 
 - [ ] Añadir migración y persistencia; reemplazar en el flujo del juego el estado heredado en memoria y los endpoints de métricas.
 - [ ] Implementar las rutas, publicar los eventos persistidos y emitir la vista al HUD. Configurar `DURACION_PARTIDA_MS`, `PENALIZACION_MS` y `PAUSA_RESULTADO_MS` cuando el equipo defina sus valores.

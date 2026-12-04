@@ -10,13 +10,13 @@
 
 1. Sortear los cinco colores sin repetirlos. Evaluar ese orden con las reglas del archivo JSON mantenido por B para obtener la posición exacta que debe cortarse.
 2. Dibujar los cables sobre la plantilla con la orientación definida por el HUD de J1. Las coordenadas de los cinco trazos están fijas en el código Python; solo cambia el color. Cada trazo muestra sus dos orificios concretos, incluido el de la línea común de tierra. El HUD indica esas mismas casillas en texto.
-3. Enviar al servidor por socket la imagen y la solución del mismo armado. No señalar la solución en la imagen.
+3. **Prioridad:** enviar por socket la imagen, `orden_colores` y la solución del mismo sorteo. Usar los nombres de color del contrato, no los códigos hexadecimales de Pillow. No señalar la solución en la imagen.
 
 **Reglas y manual.** B edita el JSON fuera de las partidas. El arranque de Python publica los cambios; F2 obtiene las reglas mediante el servidor al abrir el manual. Acordar el formato con E y F2.
 
 **Por cerrar con los módulos vecinos:**
 
-- Con E y F: proponer un campo `orden_colores` con los mismos cinco colores usados para dibujar la imagen, de la posición 1 a la 5. E lo guardaría con ese armado y entregaría al HUD el orden, no la solución. Más adelante, Python podría volver a evaluar el orden guardado y compararlo con la solución persistida. Por ahora, si se editan las reglas, retirar manualmente la solución pendiente antes del próximo arranque.
+- **Pendiente de B:** corregir `assets/protoboard-base.png` para que coincida con el montaje real y ajustar los trazos sobre esa plantilla. El dibujo actual usa I31, I36, I40, I44 e I47 de izquierda a derecha. Verificar los dos orificios de cada cable antes de fijar las etiquetas del HUD; esas casillas describen el dibujo actual, no una medición del montaje.
 
 - Con F y C: plantilla orientada y tabla común `posición → orificio de señal → orificio de tierra`.
 - Con E: nombres y datos de los eventos de publicación de reglas, consulta del armado listo, entrega de armado y aviso de inicio.
