@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "titulo": "Manual de Desactivación — Módulo de Cables",
+  "colores_validos": ["rojo", "naranja", "amarillo", "verde", "azul"],
+  "raiz": {
+    "tipo": "segun_color_en",
+    "posicion": 1,
+    "ramas": {
+      "rojo": {
+        "tipo": "si",
+        "condicion": {
+          "op": "y",
+          "items": [
+            { "op": "antes_que", "a": "verde", "b": "azul" },
+            { "op": "posicion_par", "color": "amarillo" }
+          ]
+        },
+        "entonces": { "tipo": "cortar", "objetivo": "color", "valor": "azul" },
+        "sino": {
+          "tipo": "si",
+          "condicion": { "op": "adyacentes", "a": "naranja", "b": "verde" },
+          "entonces": { "tipo": "cortar", "objetivo": "posicion", "valor": 5 },
+          "sino": {
+            "tipo": "si",
+            "condicion": { "op": "en_extremo", "color": "azul" },
+            "entonces": { "tipo": "cortar", "objetivo": "posicion", "valor": 2 },
+            "sino": {
+              "tipo": "cortar",
+              "objetivo": "vecino_izquierda",
+              "color": "amarillo",
+              "si_extremo": 3
+            }
+          }
+        }
+      },
+      "naranja": {
+        "tipo": "si",
+        "condicion": {
+          "op": "separados_por_al_menos",
+          "a": "rojo",
+          "b": "azul",
+          "cables_en_medio": 2
+        },
+        "entonces": {
+          "tipo": "si",
+          "condicion": { "op": "color_en", "posicion": 3, "color": "verde" },
+          "entonces": { "tipo": "cortar", "objetivo": "posicion", "valor": 1 },
+          "sino": { "tipo": "cortar", "objetivo": "color", "valor": "rojo" }
+        },
+        "sino": {
+          "tipo": "si",
+          "condicion": {
+            "op": "o",
+            "items": [
+              { "op": "posicion_impar", "color": "amarillo" },
+              { "op": "antes_que", "a": "verde", "b": "rojo" }
+            ]
+          },
+          "entonces": {
+            "tipo": "cortar",
+            "objetivo": "vecino_derecha",
+            "color": "verde",
+            "si_extremo": 4
+          },
+          "sino": { "tipo": "cortar", "objetivo": "posicion", "valor": 3 }
+        }
+      },
+      "amarillo": {
+        "tipo": "si",
+        "condicion": {
+          "op": "no",
+          "item": { "op": "adyacentes", "a": "rojo", "b": "verde" }
+        },
+        "entonces": {
+          "tipo": "si",
+          "condicion": { "op": "antes_que", "a": "azul", "b": "naranja" },
+          "entonces": { "tipo": "cortar", "objetivo": "posicion", "valor": 4 },
+          "sino": { "tipo": "cortar", "objetivo": "color", "valor": "naranja" }
+        },
+        "sino": {
+          "tipo": "si",
+          "condicion": { "op": "posicion_par", "color": "azul" },
+          "entonces": { "tipo": "cortar", "objetivo": "posicion", "valor": 1 },
+          "sino": { "tipo": "cortar", "objetivo": "color", "valor": "verde" }
+        }
+      },
+      "verde": {
+        "tipo": "si",
+        "condicion": {
+          "op": "y",
+          "items": [
+            { "op": "en_extremo", "color": "rojo" },
+            { "op": "posicion_impar", "color": "azul" }
+          ]
+        },
+        "entonces": { "tipo": "cortar", "objetivo": "posicion", "valor": 3 },
+        "sino": {
+          "tipo": "si",
+          "condicion": { "op": "antes_que", "a": "naranja", "b": "amarillo" },
+          "entonces": {
+            "tipo": "cortar",
+            "objetivo": "vecino_izquierda",
+            "color": "azul",
+            "si_extremo": 2
+          },
+          "sino": { "tipo": "cortar", "objetivo": "posicion", "valor": 5 }
+        }
+      },
+      "azul": {
+        "tipo": "si",
+        "condicion": {
+          "op": "color_en",
+          "posicion": 5,
+          "color": "rojo"
+        },
+        "entonces": {
+          "tipo": "si",
+          "condicion": { "op": "antes_que", "a": "amarillo", "b": "verde" },
+          "entonces": { "tipo": "cortar", "objetivo": "posicion", "valor": 2 },
+          "sino": { "tipo": "cortar", "objetivo": "color", "valor": "naranja" }
+        },
+        "sino": {
+          "tipo": "si",
+          "condicion": {
+            "op": "y",
+            "items": [
+              { "op": "adyacentes", "a": "amarillo", "b": "naranja" },
+              { "op": "posicion_par", "color": "verde" }
+            ]
+          },
+          "entonces": { "tipo": "cortar", "objetivo": "posicion", "valor": 4 },
+          "sino": {
+            "tipo": "cortar",
+            "objetivo": "vecino_derecha",
+            "color": "rojo",
+            "si_extremo": 1
+          }
+        }
+      }
+    }
+  }
+}
