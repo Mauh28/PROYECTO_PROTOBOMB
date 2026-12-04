@@ -1,12 +1,6 @@
 const Connection = require('./mySQLConnection');
 
-const connection = new Connection(
-	process.env.DB_HOST || '127.0.0.1',
-	process.env.DB_USER || 'root',
-	process.env.DB_PASSWORD !== undefined ? process.env.DB_PASSWORD : '1234',
-	process.env.DB_NAME || 'tscu',
-	process.env.DB_PORT || '3306'
-);
+const pool = Connection.getSharedPool();
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -46,11 +40,50 @@ solucionModel.decodificarPngBase64 = decodificarPngBase64;
 
 solucionModel.crearSolucion = ({ imagenBuffer, valorNumerico }, callback) => {
 	const query = 'INSERT INTO solucion (imagen, valor_numerico) VALUES (?, ?)';
-	connection.pool.query(query, [imagenBuffer, valorNumerico], (err, result) => {
+	pool.query(query, [imagenBuffer, valorNumerico], (err, result) => {
 		if (err) {
 			return callback(err, null);
 		}
 		callback(null, result);
+	});
+};
+
+solucionModel.obtenerSolucionPorId = (id, callback) => {
+	const query = 'SELECT id, valor_numerico FROM solucion WHERE id = ? LIMIT 1';
+	pool.query(query, [id], (err, rows) => {
+		if (err) {
+			return callback(err, null);
+		}
+		callback(null, rows && rows.length > 0 ? rows[0] : null);
+	});
+};
+
+solucionModel.obtenerUltimaSolucion = (callback) => {
+	const query = 'SELECT id, valor_numerico FROM solucion ORDER BY id DESC LIMIT 1';
+	pool.query(query, (err, rows) => {
+		if (err) {
+			return callback(err, null);
+		}
+		callback(null, rows && rows.length > 0 ? rows[0] : null);
+	});
+};
+
+/**
+ * Consulta la solucion para una partida especifica o la ultima registrada si no hay ID.
+ */
+solucionModel.obtenerSolucionParaPartida = (partidaId) => {
+	return new Promise((resolve, reject) => {
+		const cb = (err, row) => {
+			if (err) {
+				return reject(err);
+			}
+			resolve(row);
+		};
+
+		if (partidaId !== undefined && partidaId !== null) {
+			return solucionModel.obtenerSolucionPorId(partidaId, cb);
+		}
+		return solucionModel.obtenerUltimaSolucion(cb);
 	});
 };
 

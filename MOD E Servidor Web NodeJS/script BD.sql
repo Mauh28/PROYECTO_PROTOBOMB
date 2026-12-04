@@ -1,11 +1,9 @@
-use tscu;
+USE tscu;
 
-create table if not exists lecturas2 (
-    id int auto_increment primary key,
-    F1 float not null,
-    F2 float not null,
-    F3 float not null,
-    F4 float not null
+CREATE TABLE IF NOT EXISTS solucion (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    imagen LONGBLOB NOT NULL,
+    valor_numerico INT NOT NULL
 );
 
-select * from lecturas2;
+select * from solucion;

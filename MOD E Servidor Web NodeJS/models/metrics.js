@@ -1,12 +1,6 @@
 const Connection = require('./mySQLConnection');
 
-const connection = new Connection(
-	process.env.DB_HOST || '127.0.0.1',
-	process.env.DB_USER || 'root',
-	process.env.DB_PASSWORD !== undefined ? process.env.DB_PASSWORD : '1234',
-	process.env.DB_NAME || 'tscu',
-	process.env.DB_PORT || '3306'
-);
+const pool = Connection.getSharedPool();
 
 function detectImageContentType(buf) {
 	if (!buf || buf.length < 4) {
@@ -99,7 +93,7 @@ metricsModel.getAllResults = (callback) => {
 		ORDER BY id ASC
 	`;
 
-	connection.pool.query(query, (err, rows) => {
+	pool.query(query, (err, rows) => {
 		if (err) {
 			return callback(err, null);
 		}
@@ -125,7 +119,7 @@ metricsModel.getImageById = (id, _columnName, callback) => {
 			ORDER BY id DESC
 			LIMIT 20
 		`;
-		return connection.pool.query(queryLatest, (err, rows) => {
+		return pool.query(queryLatest, (err, rows) => {
 			if (err) {
 				return callback(err, null);
 			}
@@ -133,7 +127,7 @@ metricsModel.getImageById = (id, _columnName, callback) => {
 		});
 	}
 
-	connection.pool.query(
+	pool.query(
 		'SELECT id AS ID, imagen AS img FROM solucion WHERE id = ? LIMIT 1',
 		[id],
 		(err, rows) => {
@@ -146,7 +140,7 @@ metricsModel.getImageById = (id, _columnName, callback) => {
 };
 
 metricsModel.getSensorData = (callback) => {
-	connection.pool.query('SELECT id, dato FROM sensor ORDER BY id ASC', (err, rows) => {
+	pool.query('SELECT id, dato FROM sensor ORDER BY id ASC', (err, rows) => {
 		if (err) {
 			return callback(err, null);
 		}
@@ -155,7 +149,7 @@ metricsModel.getSensorData = (callback) => {
 };
 
 metricsModel.insertSensorData = (dato, callback) => {
-	connection.pool.query('INSERT INTO sensor (dato) VALUES (?)', [dato], (err, result) => {
+	pool.query('INSERT INTO sensor (dato) VALUES (?)', [dato], (err, result) => {
 		if (err) {
 			return callback(err, null);
 		}
@@ -168,7 +162,7 @@ metricsModel.saveResult = (paquete, callback) => {
 	const img1 = decodeImageBuffer(paquete?.image1);
 	const img2 = decodeImageBuffer(paquete?.image2);
 
-	connection.pool.query(
+	pool.query(
 		'INSERT INTO result (info, imagen1, imagen2) VALUES (?, ?, ?)',
 		[resultVal, img1, img2],
 		(err, result) => {

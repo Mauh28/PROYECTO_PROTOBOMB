@@ -5,7 +5,9 @@ module.exports = function (app) {
 	app.post('/api/iniciar-juego', (req, res) => {
 		const valor = req.body?.estado ?? req.body?.valor ?? req.query?.estado ?? 1;
 		const origen = req.body?.origen || 'android';
-		const resultado = estadoJuego.iniciarJuego(valor, origen);
+		const partidaIdRaw = req.body?.partida_id ?? req.body?.partidaId ?? req.body?.imagen_id;
+		const extras = partidaIdRaw !== undefined ? { partidaId: Number(partidaIdRaw) } : {};
+		const resultado = estadoJuego.iniciarJuego(valor, origen, extras);
 		return res.status(resultado.status).json(resultado.body);
 	});
 
@@ -43,7 +45,12 @@ module.exports = function (app) {
 		}
 
 		const origen = req.body?.origen || 'android';
-		const resultado = estadoJuego.actualizarEstado(valor, { origen });
+		const partidaIdRaw = req.body?.partida_id ?? req.body?.partidaId ?? req.body?.imagen_id;
+		const extras = { origen };
+		if (partidaIdRaw !== undefined) {
+			extras.partidaId = Number(partidaIdRaw);
+		}
+		const resultado = estadoJuego.actualizarEstado(valor, extras);
 		return res.status(resultado.status).json(resultado.body);
 	});
 };

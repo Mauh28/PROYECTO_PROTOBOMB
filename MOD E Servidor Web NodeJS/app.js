@@ -10,7 +10,7 @@ const mysql = require('mysql');
 const Connection = require('./models/mySQLConnection');
 const myConnection = require('express-myconnection');
 const estadoJuego = require('./models/estadoJuego');
-const Metrics = require('./models/metrics');
+const { configurarJuegoSocket } = require('./sockets/juegoSocket');
 
 const cors = require('cors');
 
@@ -29,39 +29,13 @@ const corsOptions = {
 	methods: ['GET', 'POST', 'DELETE']
 };
 
-// Canal en tiempo real Socket.IO con el mismo acceso CORS para React y Python
+// Canal en tiempo real Socket.IO con el mismo acceso CORS para React, Python y Arduino
 const io = new Server(server, {
 	cors: corsOptions
 });
 
 app.set('io', io);
-
-// Aviso automatico en tiempo real cada vez que cambia el estado en models/estadoJuego.js
-estadoJuego.onCambio((nuevoEstado) => {
-	io.emit('estado_actualizado', nuevoEstado);
-});
-
-io.on('connection', (socket) => {
-	console.log('Cliente Socket.IO conectado:', socket.id);
-
-	// Sincronizacion inmediata al conectar el navegador React
-	socket.emit('estado_actualizado', estadoJuego.getEstado());
-
-	// Soporte para cliente Python (ClientProject.py) al enviar graficas e metricas
-	socket.on('metricas_calculadas', (paquete) => {
-		Metrics.saveResult(paquete, (err, result) => {
-			if (err) {
-				console.error('Error guardando metricas desde Python:', err.message);
-				return;
-			}
-			io.emit('nuevas_metricas', { id: result.insertId, result: paquete?.result });
-		});
-	});
-
-	socket.on('disconnect', () => {
-		console.log('Cliente Socket.IO desconectado:', socket.id);
-	});
-});
+configurarJuegoSocket(io, estadoJuego);
 
 
 //settings
@@ -69,7 +43,7 @@ app.set('port', process.env.PORT || 3010);
 
 //middlewares
 app.use(morgan('dev'));
-app.use(bodyParser.json());
+app.use(bodyParser.json({ limit: '10mb' }));
 
 
 // CONEXION A LA BASE DE DATOS
@@ -89,6 +63,7 @@ app.use(cors(corsOptions));
 
 require('./routes/userRoutes')(app);
 require('./routes/gameRoutes')(app);
+require('./routes/partidasRoutes')(app);
 require('./routes/metricsRoutes')(app);
 
 server.listen(app.get('port'), '0.0.0.0', () => {

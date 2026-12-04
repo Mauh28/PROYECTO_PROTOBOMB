@@ -1,4 +1,5 @@
 const Solucion = require('../models/solucion');
+const estadoJuego = require('../models/estadoJuego');
 
 module.exports = function (app) {
 	app.post('/api/partidas', (req, res) => {
@@ -25,6 +26,7 @@ module.exports = function (app) {
 					console.error('Error al guardar en tabla solucion:', err.message);
 					return res.status(500).json({ error: 'error_base_datos' });
 				}
+				estadoJuego.registrarPartidaLista(result.insertId);
 				return res.status(201).json({ partida_id: result.insertId });
 			}
 		);
