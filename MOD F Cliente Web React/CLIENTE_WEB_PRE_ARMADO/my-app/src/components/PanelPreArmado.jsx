@@ -7,6 +7,8 @@ import {
   INTERVALO_MS,
   consultarEstadoServidor,
   consultarUltimaImagenBD,
+  crearSocketEstado,
+  leerEstadoPreArmado,
 } from '../services/servidorApi.js';
 
 export default function PanelPreArmado() {
@@ -24,6 +26,7 @@ export default function PanelPreArmado() {
   const [errorEstado, setErrorEstado] = useState(null);
   const [modoSimulacion, setModoSimulacion] = useState(false);
   const [pollingActivo, setPollingActivo] = useState(true);
+  const [socketConectado, setSocketConectado] = useState(false);
   const [intervaloMs, setIntervaloMs] = useState(INTERVALO_MS);
   const [totalPeticiones, setTotalPeticiones] = useState(0);
   const [totalCambios, setTotalCambios] = useState(0);
@@ -84,6 +87,60 @@ export default function PanelPreArmado() {
     }
   }, [reemplazarImagenInfo]);
 
+  const procesarEstado = useCallback((estado) => {
+    const horaActual = new Date().toLocaleTimeString();
+
+    setTotalPeticiones((prev) => prev + 1);
+    setUltimaConsulta(horaActual);
+    setInfoServidor(estado.info ?? null);
+    setActualizadoEnServidor(estado.actualizadoEn ?? null);
+
+    if (estadoPrevioRef.current === undefined) {
+      estadoPrevioRef.current = estado.estadoValor;
+    } else if (estadoPrevioRef.current !== estado.estadoValor) {
+      const anterior = estadoPrevioRef.current;
+      const nuevo = estado.estadoValor;
+      const registroCambio = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        hora: horaActual,
+        anterior,
+        nuevo,
+        info: estado.info ?? null,
+        comando: estado.comando ?? null,
+      };
+
+      setEstadoAnterior(anterior);
+      estadoPrevioRef.current = nuevo;
+      setTotalCambios((prev) => prev + 1);
+      setUltimoCambio(registroCambio);
+      setHistorialCambios((prev) => [registroCambio, ...prev].slice(0, 15));
+      setCambioReciente(true);
+
+      if (timeoutCambioRef.current) {
+        clearTimeout(timeoutCambioRef.current);
+      }
+      timeoutCambioRef.current = setTimeout(() => {
+        setCambioReciente(false);
+      }, 4000);
+    }
+
+    setEstadoServidor(estado.estadoValor);
+    setErrorEstado(null);
+
+    const activo = Boolean(estado.preArmado);
+    if (activo) {
+      if (!cambioDetectadoRef.current) {
+        cambioDetectadoRef.current = true;
+        setCambioDetectado(true);
+        reemplazarImagenInfo(null);
+      }
+    } else if (cambioDetectadoRef.current) {
+      cambioDetectadoRef.current = false;
+      setCambioDetectado(false);
+      cargarImagenBD();
+    }
+  }, [cargarImagenBD, reemplazarImagenInfo]);
+
   const consultarEstado = useCallback(async () => {
     if (peticionEstadoEnCursoRef.current) {
       return;
@@ -100,65 +157,14 @@ export default function PanelPreArmado() {
         return;
       }
 
-      const { estado } = resultadoEstado;
-      const horaActual = new Date().toLocaleTimeString();
-
-      setTotalPeticiones((prev) => prev + 1);
-      setUltimaConsulta(horaActual);
-      setInfoServidor(estado.info ?? null);
-      setActualizadoEnServidor(estado.actualizadoEn ?? null);
-
-      if (estadoPrevioRef.current === undefined) {
-        estadoPrevioRef.current = estado.estadoValor;
-      } else if (estadoPrevioRef.current !== estado.estadoValor) {
-        const anterior = estadoPrevioRef.current;
-        const nuevo = estado.estadoValor;
-        const registroCambio = {
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          hora: horaActual,
-          anterior,
-          nuevo,
-          info: estado.info ?? null,
-          comando: estado.comando ?? null,
-        };
-
-        setEstadoAnterior(anterior);
-        estadoPrevioRef.current = nuevo;
-        setTotalCambios((prev) => prev + 1);
-        setUltimoCambio(registroCambio);
-        setHistorialCambios((prev) => [registroCambio, ...prev].slice(0, 15));
-        setCambioReciente(true);
-
-        if (timeoutCambioRef.current) {
-          clearTimeout(timeoutCambioRef.current);
-        }
-        timeoutCambioRef.current = setTimeout(() => {
-          setCambioReciente(false);
-        }, 4000);
-      }
-
-      setEstadoServidor(estado.estadoValor);
-      setErrorEstado(null);
-
-      const activo = Boolean(estado.preArmado);
-      if (activo) {
-        if (!cambioDetectadoRef.current) {
-          cambioDetectadoRef.current = true;
-          setCambioDetectado(true);
-          reemplazarImagenInfo(null);
-        }
-      } else if (cambioDetectadoRef.current) {
-        cambioDetectadoRef.current = false;
-        setCambioDetectado(false);
-        cargarImagenBD();
-      }
+      procesarEstado(resultadoEstado.estado);
     } catch (err) {
       setErrorEstado(err.message);
     } finally {
       setCargandoEstado(false);
       peticionEstadoEnCursoRef.current = false;
     }
-  }, [cargarImagenBD, reemplazarImagenInfo]);
+  }, [procesarEstado]);
 
   const alternarSimulacion = () => {
     setModoSimulacion((prev) => {
@@ -198,19 +204,36 @@ export default function PanelPreArmado() {
       return undefined;
     }
 
-    const timeoutInicial = setTimeout(() => {
-      consultarEstado();
-    }, 0);
+    const socket = crearSocketEstado();
 
-    const interval = setInterval(() => {
-      consultarEstado();
-    }, intervaloMs);
+    socket.on('connect', () => {
+      setSocketConectado(true);
+      setErrorEstado(null);
+    });
+
+    socket.on('disconnect', () => {
+      setSocketConectado(false);
+    });
+
+    socket.on('connect_error', (err) => {
+      setSocketConectado(false);
+      setErrorEstado(`Socket.IO: ${err.message}`);
+    });
+
+    socket.on('estado_actualizado', (rawData) => {
+      const estado = leerEstadoPreArmado(rawData);
+      procesarEstado(estado);
+    });
 
     return () => {
-      clearTimeout(timeoutInicial);
-      clearInterval(interval);
+      socket.off('connect');
+      socket.off('disconnect');
+      socket.off('connect_error');
+      socket.off('estado_actualizado');
+      socket.disconnect();
+      setSocketConectado(false);
     };
-  }, [modoSimulacion, pollingActivo, intervaloMs, consultarEstado]);
+  }, [modoSimulacion, pollingActivo, procesarEstado]);
 
   const limpiarHistorial = () => {
     setHistorialCambios([]);
@@ -246,16 +269,19 @@ export default function PanelPreArmado() {
 
   return (
     <>
-      <h1>Panel de Pre-Armado</h1>
-      <p className="servidor-url">Servidor: {BASE_URL} (GET /imagen1 · GET /estado)</p>
+      <header className="hud-header">
+        <span className="hud-kicker">PROTOBOMB · GUÍA DE ARMADO</span>
+        <h1>Conecta los cables de tu Protoboard</h1>
+        <p className="servidor-url">Conectado a: {BASE_URL}</p>
+      </header>
 
       <div className="caja">
-        <h2>🖼️ Imagen de Pre-Armado (Base de Datos)</h2>
+        <h2>🖼️ Esquema de conexión</h2>
 
         <div className="estado-badge estado-espera">
           {estadoServidor !== null
-            ? `⚪ En espera de cambio desde Android (estado = ${estadoServidor})`
-            : '⚪ En espera de cambio desde Android'}
+            ? `⚪ Esperando inicio de partida (estado = ${estadoServidor})`
+            : '⚪ Esperando inicio de partida'}
         </div>
 
         {imagenInfo && (imagenInfo.id || imagenInfo.info) && (
@@ -313,6 +339,7 @@ export default function PanelPreArmado() {
         estadoActual={estadoServidor}
         estadoAnterior={estadoAnterior}
         pollingActivo={pollingActivo}
+        socketConectado={socketConectado && !modoSimulacion && pollingActivo}
         modoSimulacion={modoSimulacion}
         modoDirectoBD={false}
         intervaloMs={intervaloMs}
