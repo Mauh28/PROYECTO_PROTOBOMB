@@ -18,9 +18,11 @@ class EstadoJuegoStore extends EventEmitter {
 		this._duracionInicialSeg = options.duracionInicialSeg || DURACION_INICIAL_SEG;
 		this._tickMs = options.tickMs || 1000;
 		this._obtenerSolucion = options.obtenerSolucion || ((partidaId) => Solucion.obtenerSolucionParaPartida(partidaId));
+		this._actualizarEstadoBD = options.actualizarEstadoBD || ((id, estado, extras) => Solucion.actualizarEstadoPartida(id, estado, extras));
 		this._timer = null;
 		this._colaCortes = Promise.resolve();
 		this._siguientePartidaId = null;
+		this._siguienteOrdenColores = null;
 
 		this._estado = {
 			estado: 0,
@@ -30,6 +32,7 @@ class EstadoJuegoStore extends EventEmitter {
 			info: 'En espera de inicio desde Android',
 			imagenId: null,
 			partidaId: null,
+			ordenColores: null,
 			inicioEn: null,
 			actualizadoEn: new Date().toISOString(),
 			conectadoArduino: null,
@@ -46,10 +49,21 @@ class EstadoJuegoStore extends EventEmitter {
 		};
 	}
 
+	_persistirEstadoBD(id, estado, extras = {}) {
+		if (id === undefined || id === null) {
+			return;
+		}
+		Promise.resolve(this._actualizarEstadoBD(id, estado, extras)).catch((err) => {
+			console.warn(`[estadoJuego] No se pudo actualizar estado=${estado} en BD para partida ${id}:`, err.message);
+		});
+	}
+
 	getEstado() {
 		return {
 			...this._estado,
+			ordenColores: Array.isArray(this._estado.ordenColores) ? [...this._estado.ordenColores] : null,
 			cablesDesconectados: [...this._estado.cablesDesconectados],
+			hayArmadoListo: Boolean(this._siguientePartidaId || (this._estado.fase === 'espera' && this._estado.partidaId)),
 			servidorEnMs: Date.now()
 		};
 	}
@@ -120,6 +134,9 @@ class EstadoJuegoStore extends EventEmitter {
 	_finalizarJuego(resultado, motivo, extras = {}) {
 		this._detenerTemporizador();
 		const ahora = new Date().toISOString();
+		const venceEnMsFinal = resultado === 'derrota' && motivo === MOTIVOS_FIN.TIEMPO_AGOTADO
+			? Date.now()
+			: this._estado.venceEnMs;
 
 		this._estado = {
 			...this._estado,
@@ -128,7 +145,7 @@ class EstadoJuegoStore extends EventEmitter {
 			fase: 'resultado',
 			resultado,
 			motivoFin: motivo,
-			venceEnMs: resultado === 'derrota' && motivo === MOTIVOS_FIN.TIEMPO_AGOTADO ? Date.now() : this._estado.venceEnMs,
+			venceEnMs: venceEnMsFinal,
 			info: resultado === 'victoria'
 				? 'Desarme correcto. Partida ganada.'
 				: motivo === MOTIVOS_FIN.ACUMULACION_FALLOS
@@ -136,6 +153,11 @@ class EstadoJuegoStore extends EventEmitter {
 					: 'Derrota por tiempo agotado (contador en 0).',
 			actualizadoEn: ahora
 		};
+
+		this._persistirEstadoBD(this._estado.partidaId, resultado, {
+			motivoFin: motivo,
+			venceEnMs: venceEnMsFinal
+		});
 
 		const payloadResultado = {
 			resultado,
@@ -157,14 +179,18 @@ class EstadoJuegoStore extends EventEmitter {
 		return payloadResultado;
 	}
 
-	registrarPartidaLista(partidaId) {
+	registrarPartidaLista(partidaId, ordenColores = null) {
 		this._siguientePartidaId = partidaId;
+		this._siguienteOrdenColores = Array.isArray(ordenColores) ? [...ordenColores] : null;
 		if (!this.estaActivo()) {
 			this._estado = {
 				...this._estado,
 				partidaId,
 				imagenId: partidaId,
+				ordenColores: this._siguienteOrdenColores,
 				fase: 'espera',
+				resultado: null,
+				motivoFin: null,
 				actualizadoEn: new Date().toISOString()
 			};
 			this.emit('estado_cambiado', this.getEstado());
@@ -197,9 +223,14 @@ class EstadoJuegoStore extends EventEmitter {
 			const partidaIdActiva = metadata.partidaId !== undefined
 				? metadata.partidaId
 				: (this._siguientePartidaId ?? this._estado.partidaId);
+			const ordenColoresActiva = metadata.ordenColores !== undefined
+				? metadata.ordenColores
+				: (this._siguienteOrdenColores ?? this._estado.ordenColores);
 			this._siguientePartidaId = null;
+			this._siguienteOrdenColores = null;
 
 			const ahoraMs = Date.now();
+			const venceEnMs = ahoraMs + this._duracionInicialSeg * 1000;
 			this._estado = {
 				...this._estado,
 				estado: valorRecibido,
@@ -209,13 +240,14 @@ class EstadoJuegoStore extends EventEmitter {
 				info: metadata.info || `Juego iniciado (${origen})`,
 				imagenId: metadata.imagenId !== undefined ? metadata.imagenId : (partidaIdActiva ?? this._estado.imagenId),
 				partidaId: partidaIdActiva,
+				ordenColores: Array.isArray(ordenColoresActiva) ? [...ordenColoresActiva] : null,
 				inicioEn: ahora,
 				actualizadoEn: ahora,
 				tiempoInicialSeg: this._duracionInicialSeg,
 				tiempoRestanteSeg: this._duracionInicialSeg,
 				tiempoDescontadoTotalSeg: 0,
 				ultimoDescuentoSeg: 0,
-				venceEnMs: ahoraMs + this._duracionInicialSeg * 1000,
+				venceEnMs,
 				errores: 0,
 				maxErrores: MAX_ERRORES,
 				resultado: null,
@@ -223,9 +255,16 @@ class EstadoJuegoStore extends EventEmitter {
 				cablesDesconectados: []
 			};
 
+			this._persistirEstadoBD(partidaIdActiva, 'activa', { venceEnMs });
 			this._iniciarTemporizador();
 
 			const snapshot = this.getEstado();
+			this.emit('partida_iniciada', {
+				partida_id: partidaIdActiva,
+				partidaId: partidaIdActiva,
+				vence_en_ms: venceEnMs,
+				venceEnMs
+			});
 			this.emit('tiempo_actualizado', this.getTiempoSnapshot());
 			this.emit('estado_cambiado', snapshot);
 
@@ -241,7 +280,17 @@ class EstadoJuegoStore extends EventEmitter {
 		}
 
 		if (valorRecibido === 0) {
+			const estabaActivo = this.estaActivo();
+			const partidaAnteriorId = this._estado.partidaId;
 			this._detenerTemporizador();
+
+			if (estabaActivo && partidaAnteriorId !== null) {
+				this._persistirEstadoBD(partidaAnteriorId, 'cancelada');
+			}
+
+			const siguienteId = this._siguientePartidaId;
+			const siguienteColores = this._siguienteOrdenColores;
+
 			this._estado = {
 				...this._estado,
 				estado: 0,
@@ -249,6 +298,9 @@ class EstadoJuegoStore extends EventEmitter {
 				fase: 'espera',
 				comando: null,
 				info: metadata.info || 'En espera de inicio desde Android',
+				partidaId: siguienteId !== null ? siguienteId : this._estado.partidaId,
+				imagenId: siguienteId !== null ? siguienteId : this._estado.imagenId,
+				ordenColores: siguienteId !== null ? siguienteColores : this._estado.ordenColores,
 				inicioEn: null,
 				actualizadoEn: ahora,
 				tiempoInicialSeg: this._duracionInicialSeg,
