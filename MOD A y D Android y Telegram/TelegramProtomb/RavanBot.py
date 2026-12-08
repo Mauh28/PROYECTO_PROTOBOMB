@@ -18,7 +18,10 @@ class MyBot(object):
         self.llm = llm
 
         # --- Configuración Protobomb ---
+        self.SERVER_BASE = "http://172.16.184.225:3010"
         self.SERVIDOR_URL = "http://172.16.184.225:3010/estado"
+
+        # Recuerda poner aquí tu ID numérico de Telegram si vas a iniciar/probar desde tu cuenta
         self.ID_ARTIFICIERO = 8338452778
         self.ID_EXPERTO = 8988285896
         self.pareja = {
@@ -86,17 +89,38 @@ class MyBot(object):
 
         if 'start' in comando[0]:
             if remitente == self.ID_ARTIFICIERO:
-                msg = "💣 Rol detectado: **Artificiero**. Espera a que arranque el contador en la bomba para comunicarte con el Experto (solo texto)."
+                msg = (
+                    "💣 Rol detectado: **Artificiero**.\n"
+                    "Escribe `iniciar` para arrancar el contador en el servidor y abrir el canal con el Experto (solo texto)."
+                )
             elif remitente == self.ID_EXPERTO:
-                msg = "📘 Rol detectado: **Experto**. Ten listo el manual; te avisaré en cuanto arranque el contador (solo texto)."
+                msg = (
+                    "📘 Rol detectado: **Experto**.\n"
+                    "Ten listo el manual; te avisaré en cuanto el Artificiero arranque el contador (solo texto)."
+                )
             else:
                 msg = (
                     "¡Hola! Estoy activo.\n"
                     "• Escríbeme cualquier mensaje para conversar con Gemma (texto).\n"
                     "• Usa /imagen <descripción> para generar una imagen con Stable Diffusion.\n"
-                    "• Usa /puente on o /puente off para probar el canal Artificiero-Experto sin servidor."
+                    "• Usa /puente on o /puente off para probar el canal sin servidor."
                 )
             await update.message.reply_text(msg, parse_mode="Markdown")
+
+        elif 'reiniciar' in comando[0]:
+            try:
+                res = requests.post(
+                    f"{self.SERVER_BASE}/api/reiniciar-juego",
+                    json={"origen": "telegram"},
+                    timeout=3
+                )
+                if res.status_code == 200:
+                    self.bridge_activo = False
+                    await update.message.reply_text("🔄 Servidor reiniciado a estado 0.", reply_markup=ReplyKeyboardRemove())
+                else:
+                    await update.message.reply_text(f"⚠️ Error al reiniciar ({res.status_code}): {res.text}")
+            except Exception as e:
+                await update.message.reply_text(f"❌ No se pudo conectar con Node.js: {e}")
 
         elif 'puente' in comando[0]:
             if len(comando) > 1 and comando[1].lower() == 'on':
@@ -187,20 +211,37 @@ class MyBot(object):
         texto = update.message.text
         texto_lower = texto.lower()
 
-        # 1. Detectar si un jugador intenta adelantarse antes de que arranque el contador
+        # 1. Antes de que arranque el contador (bridge_activo == False)
         if remitente in self.pareja and not self.bridge_activo:
-            palabras_inicio = ["iniciar", "empezar", "listo", "ya", "arranca", "comenzar"]
-            if any(p in texto_lower for p in palabras_inicio):
+            # Si el Artificiero escribe "iniciar" o "inicia" -> arranca el juego en Node.js
+            if remitente == self.ID_ARTIFICIERO and texto_lower.strip() in ["iniciar", "inicia"]:
+                try:
+                    res = requests.post(
+                        f"{self.SERVER_BASE}/api/iniciar-juego",
+                        json={"estado": 1, "origen": "telegram"},
+                        timeout=3
+                    )
+                    if res.status_code == 200:
+                        await update.message.reply_text("🚀 Orden enviada al servidor Node.js. ¡Arrancando contador!")
+                    else:
+                        await update.message.reply_text(f"⚠️ Error del servidor ({res.status_code}): {res.text}")
+                except Exception as e:
+                    await update.message.reply_text(f"❌ No se pudo conectar con Node.js en {self.SERVER_BASE}: {e}")
+                return
+
+            # Si el Experto intenta iniciar antes de tiempo -> bloquearlo
+            if remitente == self.ID_EXPERTO and any(p in texto_lower for p in ["iniciar", "inicia", "empezar", "arranca"]):
                 await update.message.reply_text(
-                    "⏱️ **Detecté que quieres iniciar**, pero el contador del servidor aún no arranca. "
-                    "Asegúrate de presionar INICIAR en la app/bomba primero.",
+                    "🚫 **Solo el Artificiero** puede iniciar la partida. Espera a que arranque el contador.",
                     parse_mode="Markdown"
                 )
-            else:
-                await update.message.reply_text(
-                    "⏳ **Mensaje retenido:** El contador aún no empieza. Tu compañero no recibirá mensajes hasta que inicie la partida.",
-                    parse_mode="Markdown"
-                )
+                return
+
+            # Cualquier otro mensaje antes del arranque -> retenerlo
+            await update.message.reply_text(
+                "⏳ **Mensaje retenido:** El contador aún no empieza. Tu compañero no recibirá mensajes hasta que inicie la partida.",
+                parse_mode="Markdown"
+            )
             return
 
         # 2. Si el juego está activo -> reenviar rápido entre Artificiero y Experto
@@ -236,6 +277,7 @@ class MyBot(object):
         self.app.job_queue.run_repeating(self.vigilar_estado_juego, interval=1.0, first=1.0)
 
         self.app.add_handler(CommandHandler("start", self.read_command))
+        self.app.add_handler(CommandHandler("reiniciar", self.read_command))
         self.app.add_handler(CommandHandler("puente", self.read_command))
         self.app.add_handler(CommandHandler("imagen", self.read_command))
         self.app.add_handler(CommandHandler("steps", self.read_command))
