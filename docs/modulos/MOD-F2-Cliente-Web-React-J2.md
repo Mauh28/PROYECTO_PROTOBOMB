@@ -2,9 +2,9 @@
 
 [Índice y contratos compartidos](../../AGENTS.md)
 
-**Propósito.** Mostrar el manual que J2 usa para deducir qué posición debe desconectar J1. B mantiene las reglas en JSON; acordar con B y E cómo obtenerlas de la BD mediante el servidor y presentarlas antes, durante y después de la partida.
+**Propósito.** Mostrar el manual que J2 usa para deducir qué posición debe desconectar J1. B mantiene el JSON de reglas y lo publica al arrancar; E guarda y sirve el registro vigente.
 
-**Actual.** `src/ProtobombManual.jsx` escucha `estado_actualizado` y busca una imagen del manual, con `/imagen1` como alternativa. Al adaptar la web al JSON de B, no usar la imagen del armado de J1 como manual ni depender del inicio de partida para leer las reglas.
+**Actual.** `src/App.jsx` consulta el JSON con `consultar_reglas` por Socket.IO y usa `GET /api/reglas` como respaldo. El manual presenta las reglas sin depender de la imagen del armado de J1 ni del inicio de la partida.
 
 ## Entradas y salidas
 
@@ -15,6 +15,5 @@
 
 ## Pendientes del responsable
 
-- [ ] Adaptar `ProtobombManual.jsx` al JSON publicado por B y presentar las reglas en su orden. Reemplazar las referencias «arriba/abajo»: con el ESP32 a la izquierda, el primer cable es el más a la izquierda y el último el más a la derecha.
 - [ ] Redactar y publicar el manual. Verificar con el responsable de Python que la prioridad obtiene la misma solución para cada una de las 120 permutaciones.
 - [ ] Probar que J2 puede leer el manual desde su dispositivo y resolver un armado solo con la descripción de J1.
