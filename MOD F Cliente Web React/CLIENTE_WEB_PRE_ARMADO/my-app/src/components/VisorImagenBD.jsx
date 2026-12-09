@@ -9,8 +9,8 @@ const PINES_CONEXION = [
     abajo: 'Línea azul (-) justo debajo',
     xTop: 51.52,
     yTop: 35.64,
-    xBottom: 51.17,
-    yBottom: 83.84,
+    xBottom: 52.97,
+    yBottom: 84.1,
   },
   {
     cable: 2,
@@ -20,8 +20,8 @@ const PINES_CONEXION = [
     abajo: 'Línea azul (-) justo debajo',
     xTop: 58.91,
     yTop: 35.64,
-    xBottom: 58.91,
-    yBottom: 83.84,
+    xBottom: 60.57,
+    yBottom: 84.1,
   },
   {
     cable: 3,
@@ -31,8 +31,8 @@ const PINES_CONEXION = [
     abajo: 'Línea azul (-) justo debajo',
     xTop: 64.78,
     yTop: 35.64,
-    xBottom: 65.06,
-    yBottom: 83.84,
+    xBottom: 66.57,
+    yBottom: 84.1,
   },
   {
     cable: 4,
@@ -42,8 +42,8 @@ const PINES_CONEXION = [
     abajo: 'Línea azul (-) justo debajo',
     xTop: 70.72,
     yTop: 35.64,
-    xBottom: 71.2,
-    yBottom: 83.84,
+    xBottom: 72.79,
+    yBottom: 84.1,
   },
   {
     cable: 5,
@@ -53,8 +53,8 @@ const PINES_CONEXION = [
     abajo: 'Línea azul (-) justo debajo',
     xTop: 75.07,
     yTop: 35.64,
-    xBottom: 75.83,
-    yBottom: 83.84,
+    xBottom: 78.73,
+    yBottom: 84.1,
   },
 ];
 

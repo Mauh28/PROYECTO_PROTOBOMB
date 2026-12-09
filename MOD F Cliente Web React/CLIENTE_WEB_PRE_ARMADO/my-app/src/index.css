@@ -231,6 +231,74 @@ h1 {
   background: linear-gradient(90deg, #dc2626, #f87171);
 }
 
+.cronometro-victoria {
+  border-color: #34d399;
+  background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 70%);
+  box-shadow: 0 16px 36px -12px rgba(5, 150, 105, 0.24);
+}
+
+.cronometro-victoria .cronometro-etiqueta {
+  color: #065f46;
+  background: #d1fae5;
+  border-color: #a7f3d0;
+}
+
+.cronometro-victoria .tiempo {
+  color: #065f46;
+}
+
+.cronometro-victoria .cronometro-progreso {
+  background: linear-gradient(90deg, #059669, #34d399);
+}
+
+.cronometro-meta {
+  margin-top: 16px;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.cronometro-errores {
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+  background: #f1f5f9;
+  border: 1px solid var(--border-subtle);
+  padding: 5px 14px;
+  border-radius: 9999px;
+}
+
+.penalizacion-banner {
+  margin: 14px auto 0;
+  max-width: 440px;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 0.9rem;
+}
+
+.resultado-banner {
+  margin: 14px auto 0;
+  max-width: 440px;
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.resultado-victoria {
+  background: #d1fae5;
+  border: 1px solid #34d399;
+  color: #065f46;
+}
+
+.resultado-derrota {
+  background: #fee2e2;
+  border: 1px solid #f87171;
+  color: #991b1b;
+}
+
 @keyframes parpadeo {
   0%, 100% {
     opacity: 1;

@@ -28,6 +28,12 @@ export default function PanelPreArmado() {
   const [pollingActivo, setPollingActivo] = useState(true);
   const [socketConectado, setSocketConectado] = useState(false);
   const [intervaloMs, setIntervaloMs] = useState(INTERVALO_MS);
+  const [tiempoRestante, setTiempoRestante] = useState(null);
+  const [tiempoInicial, setTiempoInicial] = useState(60);
+  const [erroresJuego, setErroresJuego] = useState(0);
+  const [maxErroresJuego, setMaxErroresJuego] = useState(3);
+  const [penalizacionBanner, setPenalizacionBanner] = useState(null);
+  const [resultadoJuego, setResultadoJuego] = useState(null);
   const [totalPeticiones, setTotalPeticiones] = useState(0);
   const [totalCambios, setTotalCambios] = useState(0);
   const [ultimaConsulta, setUltimaConsulta] = useState(null);
@@ -42,6 +48,9 @@ export default function PanelPreArmado() {
   const peticionImagenEnCursoRef = useRef(false);
   const estadoPrevioRef = useRef(undefined);
   const timeoutCambioRef = useRef(null);
+  const timeoutPenalizacionRef = useRef(null);
+  const timeoutResultadoRef = useRef(null);
+  const mostrandoResultadoRef = useRef(false);
   const blobUrlActualRef = useRef(null);
 
   const reemplazarImagenInfo = useCallback((nuevaInfo) => {
@@ -87,6 +96,33 @@ export default function PanelPreArmado() {
     }
   }, [reemplazarImagenInfo]);
 
+  const volverAPreArmado = useCallback(() => {
+    if (timeoutResultadoRef.current) {
+      clearTimeout(timeoutResultadoRef.current);
+      timeoutResultadoRef.current = null;
+    }
+    mostrandoResultadoRef.current = false;
+    cambioDetectadoRef.current = false;
+    setCambioDetectado(false);
+    setResultadoJuego(null);
+    setPenalizacionBanner(null);
+    cargarImagenBD();
+  }, [cargarImagenBD]);
+
+  const mostrarResultadoTemporal = useCallback((resultado, motivo) => {
+    setResultadoJuego({
+      resultado: resultado ?? null,
+      motivo: motivo ?? null,
+    });
+    mostrandoResultadoRef.current = true;
+    if (timeoutResultadoRef.current) {
+      clearTimeout(timeoutResultadoRef.current);
+    }
+    timeoutResultadoRef.current = setTimeout(() => {
+      volverAPreArmado();
+    }, 5000);
+  }, [volverAPreArmado]);
+
   const procesarEstado = useCallback((estado) => {
     const horaActual = new Date().toLocaleTimeString();
 
@@ -127,19 +163,42 @@ export default function PanelPreArmado() {
     setEstadoServidor(estado.estadoValor);
     setErrorEstado(null);
 
+    if (typeof estado.tiempoInicialSeg === 'number') {
+      setTiempoInicial(estado.tiempoInicialSeg);
+    }
+    if (typeof estado.tiempoRestanteSeg === 'number') {
+      setTiempoRestante(estado.tiempoRestanteSeg);
+    }
+    if (typeof estado.errores === 'number') {
+      setErroresJuego(estado.errores);
+    }
+    if (typeof estado.maxErrores === 'number') {
+      setMaxErroresJuego(estado.maxErrores);
+    }
+
     const activo = Boolean(estado.preArmado);
     if (activo) {
+      if (timeoutResultadoRef.current) {
+        clearTimeout(timeoutResultadoRef.current);
+        timeoutResultadoRef.current = null;
+      }
+      mostrandoResultadoRef.current = false;
+      setResultadoJuego(null);
       if (!cambioDetectadoRef.current) {
         cambioDetectadoRef.current = true;
         setCambioDetectado(true);
         reemplazarImagenInfo(null);
       }
     } else if (cambioDetectadoRef.current) {
-      cambioDetectadoRef.current = false;
-      setCambioDetectado(false);
-      cargarImagenBD();
+      if (estado.resultado) {
+        if (!mostrandoResultadoRef.current) {
+          mostrarResultadoTemporal(estado.resultado, estado.motivoFin);
+        }
+      } else if (!mostrandoResultadoRef.current) {
+        volverAPreArmado();
+      }
     }
-  }, [cargarImagenBD, reemplazarImagenInfo]);
+  }, [mostrarResultadoTemporal, reemplazarImagenInfo, volverAPreArmado]);
 
   const consultarEstado = useCallback(async () => {
     if (peticionEstadoEnCursoRef.current) {
@@ -192,6 +251,12 @@ export default function PanelPreArmado() {
       if (timeoutCambioRef.current) {
         clearTimeout(timeoutCambioRef.current);
       }
+      if (timeoutPenalizacionRef.current) {
+        clearTimeout(timeoutPenalizacionRef.current);
+      }
+      if (timeoutResultadoRef.current) {
+        clearTimeout(timeoutResultadoRef.current);
+      }
       if (blobUrlActualRef.current) {
         URL.revokeObjectURL(blobUrlActualRef.current);
         blobUrlActualRef.current = null;
@@ -225,15 +290,65 @@ export default function PanelPreArmado() {
       procesarEstado(estado);
     });
 
+    socket.on('tiempo_actualizado', (snapshot) => {
+      if (typeof snapshot?.tiempoRestanteSeg === 'number') {
+        setTiempoRestante(snapshot.tiempoRestanteSeg);
+      }
+      if (typeof snapshot?.tiempoInicialSeg === 'number') {
+        setTiempoInicial(snapshot.tiempoInicialSeg);
+      }
+      if (typeof snapshot?.errores === 'number') {
+        setErroresJuego(snapshot.errores);
+      }
+      if (typeof snapshot?.maxErrores === 'number') {
+        setMaxErroresJuego(snapshot.maxErrores);
+      }
+    });
+
+    socket.on('penalizacion_aplicada', (penalizacion) => {
+      if (typeof penalizacion?.tiempoRestanteSeg === 'number') {
+        setTiempoRestante(penalizacion.tiempoRestanteSeg);
+      }
+      if (typeof penalizacion?.errores === 'number') {
+        setErroresJuego(penalizacion.errores);
+      }
+      setPenalizacionBanner({
+        posicion: penalizacion?.posicion ?? '?',
+        descuentoSeg: penalizacion?.descuentoSeg ?? 0,
+      });
+      if (timeoutPenalizacionRef.current) {
+        clearTimeout(timeoutPenalizacionRef.current);
+      }
+      timeoutPenalizacionRef.current = setTimeout(() => {
+        setPenalizacionBanner(null);
+      }, 3500);
+    });
+
+    socket.on('resultado_juego', (resultado) => {
+      if (!cambioDetectadoRef.current) {
+        return;
+      }
+      if (typeof resultado?.tiempoRestanteSeg === 'number') {
+        setTiempoRestante(resultado.tiempoRestanteSeg);
+      }
+      if (typeof resultado?.errores === 'number') {
+        setErroresJuego(resultado.errores);
+      }
+      mostrarResultadoTemporal(resultado?.resultado, resultado?.motivo);
+    });
+
     return () => {
       socket.off('connect');
       socket.off('disconnect');
       socket.off('connect_error');
       socket.off('estado_actualizado');
+      socket.off('tiempo_actualizado');
+      socket.off('penalizacion_aplicada');
+      socket.off('resultado_juego');
       socket.disconnect();
       setSocketConectado(false);
     };
-  }, [modoSimulacion, pollingActivo, procesarEstado]);
+  }, [modoSimulacion, pollingActivo, procesarEstado, mostrarResultadoTemporal]);
 
   const limpiarHistorial = () => {
     setHistorialCambios([]);
@@ -251,7 +366,22 @@ export default function PanelPreArmado() {
   if (cambioDetectado) {
     return (
       <>
-        <Cronometro />
+        <Cronometro
+          tiempoServidor={tiempoRestante}
+          tiempoInicial={tiempoInicial}
+          errores={erroresJuego}
+          maxErrores={maxErroresJuego}
+          penalizacion={penalizacionBanner}
+          resultadoJuego={resultadoJuego}
+          modoSimulacion={modoSimulacion}
+        />
+        {resultadoJuego && !modoSimulacion && (
+          <div className="acciones">
+            <button type="button" className="btn" onClick={volverAPreArmado}>
+              Volver al pre-armado
+            </button>
+          </div>
+        )}
         {modoSimulacion && (
           <div className="acciones">
             <button

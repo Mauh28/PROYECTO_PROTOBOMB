@@ -15,6 +15,7 @@ export const INTERVALOS_POLLING_MS = [5000];
 export function crearSocketEstado() {
   return io(BASE_URL, {
     transports: ['websocket', 'polling'],
+    auth: { modulo: 'hud' },
   });
 }
 
@@ -51,6 +52,15 @@ export function leerEstadoPreArmado(rawData) {
   return {
     preArmado,
     estadoValor,
+    fase: registro.fase ?? null,
+    resultado: registro.resultado ?? null,
+    motivoFin: registro.motivoFin ?? null,
+    tiempoInicialSeg:
+      typeof registro.tiempoInicialSeg === 'number' ? registro.tiempoInicialSeg : 60,
+    tiempoRestanteSeg:
+      typeof registro.tiempoRestanteSeg === 'number' ? registro.tiempoRestanteSeg : null,
+    errores: typeof registro.errores === 'number' ? registro.errores : 0,
+    maxErrores: typeof registro.maxErrores === 'number' ? registro.maxErrores : 3,
     juegoIniciado: Boolean(registro.juegoIniciado),
     conectadoArduino: registro.conectadoArduino ?? null,
     comando,
