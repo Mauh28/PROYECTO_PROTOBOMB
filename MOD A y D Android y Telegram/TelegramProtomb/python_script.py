@@ -292,47 +292,23 @@ def bucle_intermediario(offset, estado_inicial):
                 reaccionar_tg(remitente, msg_id, "👍")
 
 
-def esperar_estado_inicio(offset):
+def esperar_estado_inicio():
     print(f"Esperando partida activa en {SERVIDOR_URL}...")
-    ultima_consulta = 0.0
-
     while True:
-        ahora = time.monotonic()
-        if ahora - ultima_consulta >= 1.0:
-            ultima_consulta = ahora
-            estado = consultar_estado()
-            if esta_activo(estado):
-                print("Partida activa detectada! Iniciando puente de Telegram...")
-                return offset, estado
-
-        for update in obtener_updates(offset):
-            offset = update["update_id"] + 1
-            msg = update.get("message") or {}
-            chat = msg.get("chat") or {}
-            remitente = chat.get("id")
-            msg_id = msg.get("message_id")
-
-            if chat.get("type") != "private" or remitente not in pareja:
-                continue
-
-            texto = (msg.get("text") or "").strip()
-            if not texto:
-                eliminar_mensaje_tg(remitente, msg_id)
-                enviar_tg(remitente, "🚫 Solo se permiten mensajes de texto.")
-                continue
-
-            if responder_comando(remitente, texto):
-                continue
-
-            enviar_tg(remitente, "⏳ La partida aún no inicia. Espera a que arranque.")
+        estado = consultar_estado()
+        if esta_activo(estado):
+            print("Partida activa detectada! Esperando cierre de Android para iniciar puente...")
+            time.sleep(1)
+            return estado
+        time.sleep(1)
 
 
 if __name__ == "__main__":
     try:
         registrar_comandos()
-        offset_actual = limpiar_cola_updates()
         while True:
-            offset_actual, estado_actual = esperar_estado_inicio(offset_actual)
-            offset_actual = bucle_intermediario(offset_actual, estado_actual)
+            estado_actual = esperar_estado_inicio()
+            offset_actual = limpiar_cola_updates()
+            bucle_intermediario(offset_actual, estado_actual)
     except KeyboardInterrupt:
         print("\nPuente de Telegram detenido.")
