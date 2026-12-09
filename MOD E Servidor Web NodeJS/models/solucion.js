@@ -254,6 +254,23 @@ solucionModel.actualizarEstadoPartida = (id, estado, extras = {}, callback) => {
 	return ejecutar;
 };
 
+solucionModel.cancelarPartidasActivasAsync = () => {
+	return new Promise((resolve, reject) => {
+		const query = `
+			UPDATE solucion
+			SET estado = 'cancelada',
+				motivo_fin = COALESCE(motivo_fin, 'cancelada')
+			WHERE estado = 'activa'
+		`;
+		pool.query(query, (err, result) => {
+			if (err) {
+				return reject(err);
+			}
+			return resolve(result);
+		});
+	});
+};
+
 solucionModel.obtenerSolucionPorId = (id, callback) => {
 	const query = 'SELECT id, valor_numerico, orden_colores, estado FROM solucion WHERE id = ? LIMIT 1';
 	pool.query(query, [id], (err, rows) => {
@@ -273,12 +290,23 @@ solucionModel.obtenerUltimaSolucion = (callback) => {
 		if (rows && rows.length > 0) {
 			return callback(null, rows[0]);
 		}
-		const queryFallback = 'SELECT id, valor_numerico, orden_colores, estado FROM solucion ORDER BY id DESC LIMIT 1';
-		pool.query(queryFallback, (errFallback, fallbackRows) => {
-			if (errFallback) {
-				return callback(errFallback, null);
+
+		const queryLista = "SELECT id, valor_numerico, orden_colores, estado FROM solucion WHERE estado = 'lista' ORDER BY id ASC LIMIT 1";
+		pool.query(queryLista, (errLista, listaRows) => {
+			if (errLista) {
+				return callback(errLista, null);
 			}
-			return callback(null, fallbackRows && fallbackRows.length > 0 ? fallbackRows[0] : null);
+			if (listaRows && listaRows.length > 0) {
+				return callback(null, listaRows[0]);
+			}
+
+			const queryFallback = 'SELECT id, valor_numerico, orden_colores, estado FROM solucion ORDER BY id DESC LIMIT 1';
+			pool.query(queryFallback, (errFallback, fallbackRows) => {
+				if (errFallback) {
+					return callback(errFallback, null);
+				}
+				return callback(null, fallbackRows && fallbackRows.length > 0 ? fallbackRows[0] : null);
+			});
 		});
 	});
 };

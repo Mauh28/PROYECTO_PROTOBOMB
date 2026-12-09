@@ -68,4 +68,5 @@ require('./routes/metricsRoutes')(app);
 
 server.listen(app.get('port'), '0.0.0.0', () => {
 	console.log('server on port 3010 (HTTP + Socket.IO)');
+	estadoJuego.inicializarDesdeBD();
 });

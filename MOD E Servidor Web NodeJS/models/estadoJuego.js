@@ -18,9 +18,12 @@ class EstadoJuegoStore extends EventEmitter {
 		this._duracionInicialSeg = options.duracionInicialSeg || DURACION_INICIAL_SEG;
 		this._tickMs = options.tickMs || 1000;
 		this._obtenerSolucion = options.obtenerSolucion || ((partidaId) => Solucion.obtenerSolucionParaPartida(partidaId));
+		this._obtenerArmadoListo = options.obtenerArmadoListo || (() => Solucion.obtenerArmadoListoAsync());
 		this._actualizarEstadoBD = options.actualizarEstadoBD || ((id, estado, extras) => Solucion.actualizarEstadoPartida(id, estado, extras));
+		this._cancelarActivasBD = options.cancelarActivasBD || (() => Solucion.cancelarPartidasActivasAsync());
 		this._timer = null;
 		this._colaCortes = Promise.resolve();
+		this._activacionPendiente = null;
 		this._siguientePartidaId = null;
 		this._siguienteOrdenColores = null;
 
@@ -56,6 +59,51 @@ class EstadoJuegoStore extends EventEmitter {
 		Promise.resolve(this._actualizarEstadoBD(id, estado, extras)).catch((err) => {
 			console.warn(`[estadoJuego] No se pudo actualizar estado=${estado} en BD para partida ${id}:`, err.message);
 		});
+	}
+
+	/**
+	 * Al arrancar el servidor, cancela partidas activas huerfanas y carga la fila 'lista' si existe.
+	 */
+	async inicializarDesdeBD() {
+		try {
+			await this._cancelarActivasBD();
+			const armadoListo = await this._obtenerArmadoListo();
+			if (armadoListo && !this.estaActivo()) {
+				this.registrarPartidaLista(armadoListo.id, armadoListo.orden_colores);
+			}
+			return armadoListo;
+		} catch (err) {
+			console.warn('[estadoJuego] No se pudo inicializar estado desde BD:', err.message);
+			return null;
+		}
+	}
+
+	async _resolverYActivarPartida(venceEnMs) {
+		try {
+			let fila = await this._obtenerArmadoListo();
+			if (!fila) {
+				fila = await this._obtenerSolucion(null);
+			}
+			if (!fila || !this.estaActivo()) {
+				return null;
+			}
+			const ordenColores = Solucion.parsearOrdenColores(fila.orden_colores) ?? this._estado.ordenColores;
+			this._estado.partidaId = fila.id;
+			this._estado.imagenId = fila.id;
+			this._estado.ordenColores = ordenColores;
+			this._persistirEstadoBD(fila.id, 'activa', { venceEnMs });
+			this.emit('partida_iniciada', {
+				partida_id: fila.id,
+				partidaId: fila.id,
+				vence_en_ms: venceEnMs,
+				venceEnMs
+			});
+			this.emit('estado_cambiado', this.getEstado());
+			return fila;
+		} catch (err) {
+			console.warn('[estadoJuego] No se pudo resolver partida pendiente en BD:', err.message);
+			return null;
+		}
 	}
 
 	getEstado() {
@@ -220,12 +268,14 @@ class EstadoJuegoStore extends EventEmitter {
 		const ahora = new Date().toISOString();
 
 		if (valorRecibido === ESTADO_ESPERADO_INICIO) {
+			const idEnEspera = this._estado.fase === 'espera' ? this._estado.partidaId : null;
 			const partidaIdActiva = metadata.partidaId !== undefined
 				? metadata.partidaId
-				: (this._siguientePartidaId ?? this._estado.partidaId);
+				: (this._siguientePartidaId ?? idEnEspera);
+			const coloresEnEspera = this._estado.fase === 'espera' ? this._estado.ordenColores : null;
 			const ordenColoresActiva = metadata.ordenColores !== undefined
 				? metadata.ordenColores
-				: (this._siguienteOrdenColores ?? this._estado.ordenColores);
+				: (this._siguienteOrdenColores ?? coloresEnEspera);
 			this._siguientePartidaId = null;
 			this._siguienteOrdenColores = null;
 
@@ -255,16 +305,22 @@ class EstadoJuegoStore extends EventEmitter {
 				cablesDesconectados: []
 			};
 
-			this._persistirEstadoBD(partidaIdActiva, 'activa', { venceEnMs });
 			this._iniciarTemporizador();
 
+			if (partidaIdActiva !== null) {
+				this._activacionPendiente = null;
+				this._persistirEstadoBD(partidaIdActiva, 'activa', { venceEnMs });
+				this.emit('partida_iniciada', {
+					partida_id: partidaIdActiva,
+					partidaId: partidaIdActiva,
+					vence_en_ms: venceEnMs,
+					venceEnMs
+				});
+			} else {
+				this._activacionPendiente = this._resolverYActivarPartida(venceEnMs);
+			}
+
 			const snapshot = this.getEstado();
-			this.emit('partida_iniciada', {
-				partida_id: partidaIdActiva,
-				partidaId: partidaIdActiva,
-				vence_en_ms: venceEnMs,
-				venceEnMs
-			});
 			this.emit('tiempo_actualizado', this.getTiempoSnapshot());
 			this.emit('estado_cambiado', snapshot);
 
@@ -382,6 +438,11 @@ class EstadoJuegoStore extends EventEmitter {
 		}
 
 		const tarea = async () => {
+			if (this._activacionPendiente) {
+				await this._activacionPendiente.catch(() => {});
+				this._activacionPendiente = null;
+			}
+
 			if (!this.estaActivo()) {
 				return {
 					ok: false,
