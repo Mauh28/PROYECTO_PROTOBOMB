@@ -12,22 +12,30 @@ carpeta = Path(__file__).resolve().parent
 
 # Cada par va del orificio de la fila I al riel de tierra inferior.
 cables = [
-    ((746, 258), (741, 607)),    # 1: I31
-    ((853, 258), (853, 607)),    # 2: I36
-    ((938, 258), (942, 607)),    # 3: I40
-    ((1024, 258), (1031, 607)),  # 4: I44
-    ((1087, 258), (1098, 607)),  # 5: I47
+    ((746, 258), (767, 607)),    # 1: I31
+    ((853, 258), (877, 607)),    # 2: I36
+    ((938, 258), (964, 607)),    # 3: I40
+    ((1024, 258), (1054, 607)),  # 4: I44
+    ((1087, 258), (1140, 607)),  # 5: I47
 ]
 
-colores = ["#DC2626", "#F97316", "#EAB308", "#16A34A", "#2563EB"]
-shuffle(colores)
+COLORES = {
+    "rojo": "#DC2626",
+    "naranja": "#F97316",
+    "amarillo": "#EAB308",
+    "verde": "#16A34A",
+    "azul": "#2563EB",
+}
+
+orden_colores = list(COLORES.keys())
+shuffle(orden_colores)
 
 with Image.open(carpeta / "assets" / "protoboard-base.png") as plantilla:
     imagen = plantilla.convert("RGB")
 
 dibujo = ImageDraw.Draw(imagen)
-for (inicio, fin), color in zip(cables, colores):
-    dibujo.line([inicio, fin], fill=color, width=6)
+for (inicio, fin), nombre_color in zip(cables, orden_colores):
+    dibujo.line([inicio, fin], fill=COLORES[nombre_color], width=6)
 
 buffer = BytesIO()
 # La paleta reduce el tamaño del Base64 sin cambiar las dimensiones.
@@ -37,6 +45,7 @@ imagen.quantize(colors=48, method=Image.Quantize.FASTOCTREE).save(
 
 payload = {
     "imagen_png_base64": base64.b64encode(buffer.getvalue()).decode("ascii"),
+    "orden_colores": orden_colores,
     "posicion_solucion": randint(1, 5),
 }
 

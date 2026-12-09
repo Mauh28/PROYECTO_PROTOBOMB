@@ -531,14 +531,19 @@
   background-color: rgba(22, 163, 74, 0.08);
 }
 
-/* ─── Reglas bloqueadas / placeholders ───────────────────────────────── */
-.rules-locked {
-  opacity: 0.5;
+/* ─── Imagen del manual recibida del servidor ────────────────────────── */
+.manual-image-card {
+  background-color: #ffffff;
+  border: 1px solid #d6d4cc;
+  border-radius: 4px;
+  padding: 16px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+  display: flex;
+  justify-content: center;
 }
-.rule-placeholder {
-  opacity: 0.6;
-}
-.placeholder-text {
-  font-style: italic;
-  color: #71717a;
+.manual-image {
+  max-width: 100%;
+  height: auto;
+  border-radius: 3px;
+  display: block;
 }

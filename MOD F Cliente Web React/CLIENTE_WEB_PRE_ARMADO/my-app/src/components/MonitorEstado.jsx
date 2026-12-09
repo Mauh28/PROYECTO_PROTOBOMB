@@ -8,6 +8,7 @@ export default function MonitorEstado({
   estadoActual,
   estadoAnterior,
   pollingActivo,
+  socketConectado,
   modoSimulacion,
   modoDirectoBD,
   intervaloMs,
@@ -26,8 +27,10 @@ export default function MonitorEstado({
   actualizadoEnServidor,
   error,
 }) {
-  let textoPolling = `🟢 Polling activo cada ${intervaloMs} ms`;
-  let clasePolling = 'estado-activo';
+  let textoPolling = socketConectado
+    ? '🟢 Socket.IO conectado (tiempo real)'
+    : '🟡 Conectando Socket.IO...';
+  let clasePolling = socketConectado ? 'estado-activo' : 'estado-espera';
 
   if (modoSimulacion) {
     textoPolling = '⏸️ Pausado por modo simulación';
@@ -36,7 +39,7 @@ export default function MonitorEstado({
     textoPolling = '⏸️ Pausado en /estado (modo directo BD)';
     clasePolling = 'estado-espera';
   } else if (!pollingActivo) {
-    textoPolling = '⏸️ Polling pausado manualmente';
+    textoPolling = '⏸️ Escucha Socket.IO pausada manualmente';
     clasePolling = 'estado-espera';
   }
 
@@ -118,7 +121,7 @@ export default function MonitorEstado({
           onClick={onAlternarPolling}
           disabled={modoSimulacion || modoDirectoBD}
         >
-          {pollingActivo ? '⏸️ Pausar polling' : '▶️ Reanudar polling'}
+          {pollingActivo ? '⏸️ Pausar Socket.IO' : '▶️ Reanudar Socket.IO'}
         </button>
 
         <button

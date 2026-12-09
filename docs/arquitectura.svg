@@ -25,7 +25,7 @@
   <path d="M 1310.0 125.0 C 1370.0 125.0, 1410.0 125.0, 1465.0 125.0" fill="none" stroke="#94a3b8" stroke-width="2.4" marker-end="url(#arrow-end)"/>
   <path d="M 1170.0 320.0 C 1170.0 265.0, 1170.0 240.0, 1170.0 185.0" fill="none" stroke="#94a3b8" stroke-width="2.4" marker-start="url(#arrow-start)" marker-end="url(#arrow-end)"/>
   <rect x="1022.2" y="238.5" width="295.6" height="28" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>
-  <text x="1170.0" y="257.0" font-size="13" font-weight="600" fill="#e2e8f0" text-anchor="middle">↑ cortes HTTP ↓ consultas de eventos</text>
+  <text x="1170.0" y="257.0" font-size="13" font-weight="600" fill="#e2e8f0" text-anchor="middle">Socket.IO: ↑ cortes ↓ estado y resultado</text>
   <path d="M 1170.0 595.0 C 1170.0 535.0, 1170.0 495.0, 1170.0 440.0" fill="none" stroke="#94a3b8" stroke-width="2.4" marker-end="url(#arrow-end)"/>
   <rect x="1075.4" y="501.6" width="189.2" height="28" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>
   <text x="1170.0" y="520.1" font-size="13" font-weight="600" fill="#e2e8f0" text-anchor="middle">Bluetooth: continuidad</text>

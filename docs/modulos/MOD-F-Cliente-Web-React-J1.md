@@ -10,7 +10,7 @@
 
 El HUD define la orientación que usa J1 para copiar el armado e indica en texto las dos casillas de cada cable. Compartir con B y C la misma referencia de posiciones: la imagen dibujada por Python incluye también el orificio concreto en la línea común de tierra.
 
-Propuesta con B y E: si el servidor entrega el orden de colores del armado mostrado, indicar durante la espera el color junto a cada posición y sus dos casillas. Ocultar ese texto con la imagen al iniciar la partida.
+**Prioridad:** durante la espera, leer `orden_colores` del mismo armado que la imagen. Con el ESP32 a la izquierda, mostrar de izquierda a derecha el número, el color y las dos casillas a conectar por cada cable. Ocultar ese texto con la imagen al iniciar la partida.
 
 | Entrada | Comportamiento |
 | --- | --- |
@@ -25,5 +25,5 @@ Si se pierde la conexión, señalar que no hay sincronización y volver a consul
 ## Pendientes del responsable
 
 - [ ] Reemplazar la selección por última imagen de métricas por la imagen y el ID de la vista actual.
-- [ ] Integrar Socket.IO y convertir el cronómetro local en cuenta regresiva sincronizada. Mantener separadas las herramientas de simulación del HUD de juego.
+- [ ] Reutilizar la conexión que ya escucha `estado_actualizado` en `PanelPreArmado.jsx` y sincronizar el cronómetro local con el servidor. Mantener la simulación separada del HUD de juego.
 - [ ] Añadir resultado y sonido; probar recarga en partida, penalización, derrota al agotarse el tiempo y transición a la siguiente imagen.

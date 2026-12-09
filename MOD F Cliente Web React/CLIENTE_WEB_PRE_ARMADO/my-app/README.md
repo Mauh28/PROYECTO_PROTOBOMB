@@ -1,16 +1,26 @@
-# React + Vite
+# Protobomb — Cliente Web React (my-app)
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Aplicación React + Vite del HUD de Pre-Armado.
 
-Currently, two official plugins are available:
+## Inicio rápido
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Instala dependencias:
+   ```powershell
+   npm install
+   ```
+2. (Opcional) Crea un archivo `.env` en esta carpeta si el servidor Node.js corre en otra IP o en `localhost`:
+   ```env
+   VITE_SERVER_URL=http://localhost:3010
+   ```
+3. Inicia la aplicación:
+   ```powershell
+   npm run dev
+   ```
+4. Abre `http://localhost:5173` en tu navegador.
 
-## React Compiler
+## Scripts
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+- `npm run dev` — Modo desarrollo (Vite)
+- `npm run build` — Compilación de producción en `dist/`
+- `npm run preview` — Vista previa de producción
+- `npm run lint` — Verificación con `oxlint`

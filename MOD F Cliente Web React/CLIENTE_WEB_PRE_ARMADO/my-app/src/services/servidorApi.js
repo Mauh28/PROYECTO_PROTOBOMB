@@ -1,3 +1,5 @@
+import { io } from 'socket.io-client';
+
 // export const BASE_URL = 'http://localhost:3010';
 // cd "CLIENTE_WEB_PRE_ARMADO\my-app" npm run dev
 export const BASE_URL = import.meta.env?.VITE_SERVER_URL || 'http://172.16.184.225:3010';
@@ -7,7 +9,15 @@ export const API_ESTADO_URL = `${BASE_URL}/api/estado`;
 export const METRICS_URL = `${BASE_URL}/metrics`;
 export const IMAGEN1_URL = `${BASE_URL}/imagen1`;
 export const INTERVALO_MS = 1000;
-export const INTERVALOS_POLLING_MS = [500, 1000, 2000, 5000];
+// export const INTERVALOS_POLLING_MS = [500, 1000, 2000, 5000];
+export const INTERVALOS_POLLING_MS = [5000];
+
+export function crearSocketEstado() {
+  return io(BASE_URL, {
+    transports: ['websocket', 'polling'],
+    auth: { modulo: 'hud' },
+  });
+}
 
 export function leerEstadoPreArmado(rawData) {
   const registro = Array.isArray(rawData)
@@ -42,6 +52,15 @@ export function leerEstadoPreArmado(rawData) {
   return {
     preArmado,
     estadoValor,
+    fase: registro.fase ?? null,
+    resultado: registro.resultado ?? null,
+    motivoFin: registro.motivoFin ?? null,
+    tiempoInicialSeg:
+      typeof registro.tiempoInicialSeg === 'number' ? registro.tiempoInicialSeg : 60,
+    tiempoRestanteSeg:
+      typeof registro.tiempoRestanteSeg === 'number' ? registro.tiempoRestanteSeg : null,
+    errores: typeof registro.errores === 'number' ? registro.errores : 0,
+    maxErrores: typeof registro.maxErrores === 'number' ? registro.maxErrores : 3,
     juegoIniciado: Boolean(registro.juegoIniciado),
     conectadoArduino: registro.conectadoArduino ?? null,
     comando,

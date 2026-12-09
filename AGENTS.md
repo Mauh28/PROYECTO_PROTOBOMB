@@ -26,11 +26,11 @@ Cada responsable puede consultar a su agente de IA para implementar su módulo y
 
 - Solo los dos clientes web ofrecen pantallas de juego: J1 ve el armado y el reloj; J2 lee el manual. Ambos interactúan por Telegram y J1 manipula la protoboard del ESP32. Python, el puente Android y el servidor trabajan en segundo plano durante la partida, sin pedir intervención a los jugadores. La selección del dispositivo Bluetooth y el arranque de los procesos son preparación previa, no pasos del juego.
 
-- Una partida, una ronda y una `posicion_solucion` en `1`–`5`. Los cinco colores son `rojo`, `naranja`, `amarillo`, `verde` y `azul`, cada uno una sola vez. Hay un buzzer y no se usan LEDs RGB.
+- Una partida, una ronda y una `posicion_solucion` en `1`–`5`. Los cinco colores son `rojo`, `naranja`, `amarillo`, `verde` y `azul`, cada uno una sola vez. Hay un único buzzer; el montaje no usa LEDs.
 - El servidor es la autoridad del reloj, el estado y el resultado. Solo hay una partida activa para el equipo físico. Se inicia con `/inicia` de J1, continuidad positiva y una partida lista con imagen y solución persistidas.
 - Al empezar una partida, Python prepara la siguiente. Al finalizar, el HUD muestra el resultado por un momento y luego muestra el armado siguiente cuando esté listo. Si no hay armado listo, se rechaza el inicio.
 - Un corte correcto finaliza en victoria. Un corte incorrecto resta tiempo; si agota el reloj, emite solo derrota. Volver a cortar tras reconectar cuenta como otro corte. Se procesan las posiciones en el orden en que el ESP32 las detecta.
-- El bot solo reenvía texto entre los dos chats privados mientras el servidor mantiene una partida activa. Continuidad fallida y penalizaciones se notifican solo a J1; victoria o derrota, a ambos. La victoria no acciona el buzzer.
+- El bot solo reenvía texto entre los dos chats privados mientras el servidor mantiene una partida activa. Continuidad fallida y penalizaciones se notifican solo a J1; victoria o derrota, a ambos. El montaje no lleva LEDs: un único buzzer avisa de un corte incorrecto y del final de la partida.
 - Un reinicio del servidor cancela la partida activa. No reanuda el reloj ni inicia automáticamente. Se conserva el siguiente armado válido, si existe.
 - No usar los endpoints de ejercicios previos como contrato del juego. No revelar `posicion_solucion` en lecturas públicas, eventos, imágenes ni mensajes.
 
@@ -40,10 +40,12 @@ Cada responsable puede consultar a su agente de IA para implementar su módulo y
 
 | Tabla | Campos mínimos |
 | --- | --- |
-| `partida` | `id` entero autoincremental; `imagen_armado` binaria PNG; `posicion_solucion` entero `1`–`5`; `estado` (`lista`, `activa`, `victoria`, `derrota`, `cancelada`); `vence_en_ms` entero largo anulable; `resultado_hasta_ms` entero largo anulable. |
+| `partida` | `id` entero autoincremental; `imagen_armado` binaria PNG; `orden_colores` lista de cinco colores; `posicion_solucion` entero `1`–`5`; `estado` (`lista`, `activa`, `victoria`, `derrota`, `cancelada`); `vence_en_ms` entero largo anulable; `resultado_hasta_ms` entero largo anulable. |
 | `partida_evento` | `id` entero autoincremental; `partida_id` FK a `partida`; `tipo`; `datos` JSON. Permite consultar en orden los eventos que no se leyeron en el último intervalo. |
 
-Mantener como máximo una partida `lista` además de la activa. Guardar imagen y solución juntas. Persistir el cambio de partida y sus eventos antes de publicarlos. Las marcas `*_ms` son milisegundos Unix.
+**Prioridad B → E → F:** con el ESP32 a la izquierda y los cables a la derecha, la posición 1 es el cable más a la izquierda y la 5 el más a la derecha. Python envía el orden que dibujó; el servidor guarda imagen, `orden_colores` y solución en la misma fila. Para ese mismo ID, el HUD muestra la imagen y escribe el color y los dos orificios de cada posición, sin recibir la solución.
+
+Mantener como máximo una partida `lista` además de la activa. Persistir el cambio de partida y sus eventos antes de publicarlos. Las marcas `*_ms` son milisegundos Unix.
 
 La **vista de juego** que consumen los clientes tiene esta forma:
 
@@ -52,6 +54,7 @@ La **vista de juego** que consumen los clientes tiene esta forma:
   "fase": "espera",
   "partida_id": 42,
   "imagen_url": "/api/partidas/42/imagen",
+  "orden_colores": ["verde", "azul", "rojo", "amarillo", "naranja"],
   "vence_en_ms": null,
   "resultado": null,
   "servidor_en_ms": 1780000000000,
@@ -63,7 +66,7 @@ La **vista de juego** que consumen los clientes tiene esta forma:
 | `fase` | `partida_id` | Datos visibles |
 | --- | --- | --- |
 | `sin_armado` | `null` | Mensaje de preparación. |
-| `espera` | ID del armado listo | `imagen_url`. |
+| `espera` | ID del armado listo | `imagen_url` y `orden_colores`. |
 | `activa` | ID de la partida activa | `vence_en_ms`; la imagen deja de estar disponible a través de su ruta. |
 | `resultado` | ID de la partida terminada | `resultado`: `victoria` o `derrota`. |
 
@@ -71,7 +74,7 @@ Los campos que no correspondan a una fase son `null`. `hay_armado_listo` indica 
 
 ## HTTP y Socket.IO
 
-Si B cambia las reglas entre sesiones, el acuerdo inicial es retirar manualmente la solución pendiente de la BD antes de arrancar Python. Ese armado deja de contar como listo; no se toca el historial. Como mejora para acordar entre B, E y F, Python podría enviar con la imagen los cinco colores en orden de posición. El HUD podría mostrarlos en texto durante el armado, sin recibir la solución. La comprobación automática de un armado guardado frente a reglas nuevas es de baja prioridad.
+Si B cambia las reglas entre sesiones, retirar manualmente la solución pendiente de la BD antes de arrancar Python. Ese armado deja de contar como listo; no se toca el historial. La comprobación automática de un armado guardado frente a reglas nuevas sigue siendo de baja prioridad.
 
 Al arrancar, Python envía por socket su JSON local de reglas para que el servidor lo guarde en la BD, sustituyendo el anterior. Luego pregunta si hay un armado listo con imagen y solución. Si lo hay, espera; si falta, genera uno, lo envía y espera. A partir de ahí, cada aviso de inicio del servidor hace que Python prepare el siguiente armado. B y E deben acordar los nombres y datos de los eventos. Las reglas se editan fuera de las partidas; el manual de J2 las lee a través del servidor y no necesita actualizaciones en vivo.
 
@@ -79,11 +82,10 @@ Servidor Node.js, puerto `3010` por defecto. Los cuerpos y respuestas son JSON s
 
 | Método y ruta | Productor/consumidor | Contrato |
 | --- | --- | --- |
-| `GET /api/juego/estado` | Android, ESP32, HUD | `200` con la vista de juego. Sin caché. |
+| `GET /api/juego/estado` | Android, HUD | `200` con la vista de juego. Sin caché. |
 | `GET /api/partidas/:id/imagen` | HUD | `200 image/png` para el armado mostrado en `espera`; `404` cuando esa imagen no está disponible en espera. Sin caché. |
 | `POST /api/juego/iniciar` | Android, tras continuidad positiva | `{ "partida_id": 42 }` → `200` con la vista activa; `409` si el ID dejó de estar listo, no hay armado o ya se está jugando o mostrando resultado. |
-| `POST /api/partidas/:id/cortes` | ESP32 | `{ "posicion": 3 }` → `200 { "resultado_corte": "victoria" }`; los otros valores son `penalizacion` y `derrota`. `409` si no corresponde a la partida activa. |
-| `GET /api/juego/eventos?despues_de=N` | Android y ESP32 | `200 { "eventos": [...] }`, IDs mayores que `N`, en orden ascendente. Al abrir el cliente, tomar el cursor de `GET /api/juego/estado`; después, avanzar el cursor por cada evento leído. |
+| `GET /api/juego/eventos?despues_de=N` | Android | `200 { "eventos": [...] }`, IDs mayores que `N`, en orden ascendente. Al abrir el cliente, tomar el cursor de `GET /api/juego/estado`; después, avanzar el cursor por cada evento leído. |
 
 Los errores de JSON usan `{ "error": "<codigo>" }`: `400` para datos inválidos, `401` para credencial ausente o inválida en las rutas protegidas, `404` para imagen no disponible, `409` para conflicto de estado. Códigos de conflicto propuestos: `armado_existente`, `inicio_no_disponible` y `partida_no_activa`, según la operación.
 
@@ -91,14 +93,16 @@ Los errores de JSON usan `{ "error": "<codigo>" }`: `400` para datos inválidos,
 
 | `tipo` | `datos` | Consumo |
 | --- | --- | --- |
-| `inicio` | `{ "vence_en_ms": 1780000300000 }` | Android abre el relay; ESP32 identifica la partida. |
-| `penalizacion` | `{ "posicion": 3, "descuento_ms": 15000, "vence_en_ms": 1780000285000 }` | Android avisa solo a J1; ESP32 reproduce sonido corto; HUD ajusta reloj y sonido. |
-| `resultado` | `{ "resultado": "victoria" }` o `{ "resultado": "derrota" }` | Android cierra el relay y avisa a ambos; ESP32 toca explosión solo en derrota; HUD muestra resultado. |
-| `cancelacion` | `{}` | Android cierra el relay; ESP32 deja de reportar para esa partida. Sin buzzer ni anuncio de victoria/derrota. |
+| `inicio` | `{ "vence_en_ms": 1780000300000 }` | Android abre el relay. |
+| `penalizacion` | `{ "posicion": 3, "descuento_ms": 15000, "vence_en_ms": 1780000285000 }` | Android avisa solo a J1; HUD ajusta reloj y sonido. |
+| `resultado` | `{ "resultado": "victoria" }` o `{ "resultado": "derrota" }` | Android cierra el relay y avisa a ambos; HUD muestra resultado. |
+| `cancelacion` | `{}` | Android cierra el relay sin anuncio de victoria/derrota. |
 
 Cada evento se envuelve como `{ "id": 8, "partida_id": 42, "tipo": "inicio", "datos": { ... } }`. Los números de los ejemplos son ilustrativos; no fijan duración ni penalización. Como punto de partida, hacer una consulta periódica por segundo, sin superponer peticiones. Android usa la vista del servidor para autorizar cada reenvío, aunque la siguiente consulta periódica de eventos todavía no haya llegado.
 
-**Socket.IO del HUD:** `estado_actualizado` lleva una vista completa al conectar y cuando cambia; `evento_juego` lleva un evento del cuadro anterior para efectos en vivo. Ambos son del servidor al HUD. El HUD obtiene la vista por HTTP al abrir o recuperar conexión; no reproduce sonidos históricos. Arduino y Android usan consultas HTTP periódicas en esta primera versión.
+**Socket.IO de C ↔ E (implementado):** el ESP32 se registra en la sala `arduino` y envía `cable_desconectado` con `{"posicion":3}`. Recibe `estado_actualizado`, `corte_fallido` y `resultado_juego`. No sondea HTTP. El servidor compara la posición con la solución; actualmente también aplica derrota al tercer error. Confirmar con E si ese límite se mantiene además de la penalización de tiempo propuesta.
+
+**Socket.IO del HUD (propuesta):** `estado_actualizado` lleva una vista completa; `evento_juego` agruparía los efectos en vivo. El servidor actual ya emite eventos separados para tiempo, penalización y resultado. El HUD obtiene la vista por HTTP al abrir o recuperar conexión; no reproduce sonidos históricos.
 
 ## Bluetooth y Telegram
 
@@ -106,4 +110,4 @@ Cada evento se envuelve como `{ "id": 8, "partida_id": 42, "tipo": "inicio", "da
 - Telegram: `/inicia` exacto de J1 por privado. La lógica de Telegram vive en la app Android y se comunica internamente con el puente Bluetooth. Usar dos chats privados configurados por ID para el primer prototipo; asignación dinámica y uso de IA quedan fuera.
 - Ante falta de armado, fallo Bluetooth o rechazo del servidor, no abrir el relay. No ejecutar una segunda verificación mientras otra solicitud de inicio esté en curso.
 
-**Pendientes antes de la prueba completa:** reglas oficiales y prioridad, plantilla visual y correspondencia entre los extremos de cada cable y los orificios de la protoboard, duración de partida, descuento y pausa final. Despliegue público, conexión persistente del ESP32 y resolución precisa de un corte en el último instante se dejan para después.
+**Pendientes antes de la prueba completa:** reglas oficiales y prioridad, plantilla visual y correspondencia entre los extremos de cada cable y los orificios de la protoboard, duración de partida, descuento y pausa final. Despliegue público y resolución precisa de un corte en el último instante se dejan para después.

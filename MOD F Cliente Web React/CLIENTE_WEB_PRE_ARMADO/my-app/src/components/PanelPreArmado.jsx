@@ -7,6 +7,8 @@ import {
   INTERVALO_MS,
   consultarEstadoServidor,
   consultarUltimaImagenBD,
+  crearSocketEstado,
+  leerEstadoPreArmado,
 } from '../services/servidorApi.js';
 
 export default function PanelPreArmado() {
@@ -24,7 +26,14 @@ export default function PanelPreArmado() {
   const [errorEstado, setErrorEstado] = useState(null);
   const [modoSimulacion, setModoSimulacion] = useState(false);
   const [pollingActivo, setPollingActivo] = useState(true);
+  const [socketConectado, setSocketConectado] = useState(false);
   const [intervaloMs, setIntervaloMs] = useState(INTERVALO_MS);
+  const [tiempoRestante, setTiempoRestante] = useState(null);
+  const [tiempoInicial, setTiempoInicial] = useState(60);
+  const [erroresJuego, setErroresJuego] = useState(0);
+  const [maxErroresJuego, setMaxErroresJuego] = useState(3);
+  const [penalizacionBanner, setPenalizacionBanner] = useState(null);
+  const [resultadoJuego, setResultadoJuego] = useState(null);
   const [totalPeticiones, setTotalPeticiones] = useState(0);
   const [totalCambios, setTotalCambios] = useState(0);
   const [ultimaConsulta, setUltimaConsulta] = useState(null);
@@ -39,6 +48,9 @@ export default function PanelPreArmado() {
   const peticionImagenEnCursoRef = useRef(false);
   const estadoPrevioRef = useRef(undefined);
   const timeoutCambioRef = useRef(null);
+  const timeoutPenalizacionRef = useRef(null);
+  const timeoutResultadoRef = useRef(null);
+  const mostrandoResultadoRef = useRef(false);
   const blobUrlActualRef = useRef(null);
 
   const reemplazarImagenInfo = useCallback((nuevaInfo) => {
@@ -84,6 +96,110 @@ export default function PanelPreArmado() {
     }
   }, [reemplazarImagenInfo]);
 
+  const volverAPreArmado = useCallback(() => {
+    if (timeoutResultadoRef.current) {
+      clearTimeout(timeoutResultadoRef.current);
+      timeoutResultadoRef.current = null;
+    }
+    mostrandoResultadoRef.current = false;
+    cambioDetectadoRef.current = false;
+    setCambioDetectado(false);
+    setResultadoJuego(null);
+    setPenalizacionBanner(null);
+    cargarImagenBD();
+  }, [cargarImagenBD]);
+
+  const mostrarResultadoTemporal = useCallback((resultado, motivo) => {
+    setResultadoJuego({
+      resultado: resultado ?? null,
+      motivo: motivo ?? null,
+    });
+    mostrandoResultadoRef.current = true;
+    if (timeoutResultadoRef.current) {
+      clearTimeout(timeoutResultadoRef.current);
+    }
+    timeoutResultadoRef.current = setTimeout(() => {
+      volverAPreArmado();
+    }, 5000);
+  }, [volverAPreArmado]);
+
+  const procesarEstado = useCallback((estado) => {
+    const horaActual = new Date().toLocaleTimeString();
+
+    setTotalPeticiones((prev) => prev + 1);
+    setUltimaConsulta(horaActual);
+    setInfoServidor(estado.info ?? null);
+    setActualizadoEnServidor(estado.actualizadoEn ?? null);
+
+    if (estadoPrevioRef.current === undefined) {
+      estadoPrevioRef.current = estado.estadoValor;
+    } else if (estadoPrevioRef.current !== estado.estadoValor) {
+      const anterior = estadoPrevioRef.current;
+      const nuevo = estado.estadoValor;
+      const registroCambio = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        hora: horaActual,
+        anterior,
+        nuevo,
+        info: estado.info ?? null,
+        comando: estado.comando ?? null,
+      };
+
+      setEstadoAnterior(anterior);
+      estadoPrevioRef.current = nuevo;
+      setTotalCambios((prev) => prev + 1);
+      setUltimoCambio(registroCambio);
+      setHistorialCambios((prev) => [registroCambio, ...prev].slice(0, 15));
+      setCambioReciente(true);
+
+      if (timeoutCambioRef.current) {
+        clearTimeout(timeoutCambioRef.current);
+      }
+      timeoutCambioRef.current = setTimeout(() => {
+        setCambioReciente(false);
+      }, 4000);
+    }
+
+    setEstadoServidor(estado.estadoValor);
+    setErrorEstado(null);
+
+    if (typeof estado.tiempoInicialSeg === 'number') {
+      setTiempoInicial(estado.tiempoInicialSeg);
+    }
+    if (typeof estado.tiempoRestanteSeg === 'number') {
+      setTiempoRestante(estado.tiempoRestanteSeg);
+    }
+    if (typeof estado.errores === 'number') {
+      setErroresJuego(estado.errores);
+    }
+    if (typeof estado.maxErrores === 'number') {
+      setMaxErroresJuego(estado.maxErrores);
+    }
+
+    const activo = Boolean(estado.preArmado);
+    if (activo) {
+      if (timeoutResultadoRef.current) {
+        clearTimeout(timeoutResultadoRef.current);
+        timeoutResultadoRef.current = null;
+      }
+      mostrandoResultadoRef.current = false;
+      setResultadoJuego(null);
+      if (!cambioDetectadoRef.current) {
+        cambioDetectadoRef.current = true;
+        setCambioDetectado(true);
+        reemplazarImagenInfo(null);
+      }
+    } else if (cambioDetectadoRef.current) {
+      if (estado.resultado) {
+        if (!mostrandoResultadoRef.current) {
+          mostrarResultadoTemporal(estado.resultado, estado.motivoFin);
+        }
+      } else if (!mostrandoResultadoRef.current) {
+        volverAPreArmado();
+      }
+    }
+  }, [mostrarResultadoTemporal, reemplazarImagenInfo, volverAPreArmado]);
+
   const consultarEstado = useCallback(async () => {
     if (peticionEstadoEnCursoRef.current) {
       return;
@@ -100,65 +216,14 @@ export default function PanelPreArmado() {
         return;
       }
 
-      const { estado } = resultadoEstado;
-      const horaActual = new Date().toLocaleTimeString();
-
-      setTotalPeticiones((prev) => prev + 1);
-      setUltimaConsulta(horaActual);
-      setInfoServidor(estado.info ?? null);
-      setActualizadoEnServidor(estado.actualizadoEn ?? null);
-
-      if (estadoPrevioRef.current === undefined) {
-        estadoPrevioRef.current = estado.estadoValor;
-      } else if (estadoPrevioRef.current !== estado.estadoValor) {
-        const anterior = estadoPrevioRef.current;
-        const nuevo = estado.estadoValor;
-        const registroCambio = {
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          hora: horaActual,
-          anterior,
-          nuevo,
-          info: estado.info ?? null,
-          comando: estado.comando ?? null,
-        };
-
-        setEstadoAnterior(anterior);
-        estadoPrevioRef.current = nuevo;
-        setTotalCambios((prev) => prev + 1);
-        setUltimoCambio(registroCambio);
-        setHistorialCambios((prev) => [registroCambio, ...prev].slice(0, 15));
-        setCambioReciente(true);
-
-        if (timeoutCambioRef.current) {
-          clearTimeout(timeoutCambioRef.current);
-        }
-        timeoutCambioRef.current = setTimeout(() => {
-          setCambioReciente(false);
-        }, 4000);
-      }
-
-      setEstadoServidor(estado.estadoValor);
-      setErrorEstado(null);
-
-      const activo = Boolean(estado.preArmado);
-      if (activo) {
-        if (!cambioDetectadoRef.current) {
-          cambioDetectadoRef.current = true;
-          setCambioDetectado(true);
-          reemplazarImagenInfo(null);
-        }
-      } else if (cambioDetectadoRef.current) {
-        cambioDetectadoRef.current = false;
-        setCambioDetectado(false);
-        cargarImagenBD();
-      }
+      procesarEstado(resultadoEstado.estado);
     } catch (err) {
       setErrorEstado(err.message);
     } finally {
       setCargandoEstado(false);
       peticionEstadoEnCursoRef.current = false;
     }
-  }, [cargarImagenBD, reemplazarImagenInfo]);
+  }, [procesarEstado]);
 
   const alternarSimulacion = () => {
     setModoSimulacion((prev) => {
@@ -186,6 +251,12 @@ export default function PanelPreArmado() {
       if (timeoutCambioRef.current) {
         clearTimeout(timeoutCambioRef.current);
       }
+      if (timeoutPenalizacionRef.current) {
+        clearTimeout(timeoutPenalizacionRef.current);
+      }
+      if (timeoutResultadoRef.current) {
+        clearTimeout(timeoutResultadoRef.current);
+      }
       if (blobUrlActualRef.current) {
         URL.revokeObjectURL(blobUrlActualRef.current);
         blobUrlActualRef.current = null;
@@ -198,19 +269,86 @@ export default function PanelPreArmado() {
       return undefined;
     }
 
-    const timeoutInicial = setTimeout(() => {
-      consultarEstado();
-    }, 0);
+    const socket = crearSocketEstado();
 
-    const interval = setInterval(() => {
-      consultarEstado();
-    }, intervaloMs);
+    socket.on('connect', () => {
+      setSocketConectado(true);
+      setErrorEstado(null);
+    });
+
+    socket.on('disconnect', () => {
+      setSocketConectado(false);
+    });
+
+    socket.on('connect_error', (err) => {
+      setSocketConectado(false);
+      setErrorEstado(`Socket.IO: ${err.message}`);
+    });
+
+    socket.on('estado_actualizado', (rawData) => {
+      const estado = leerEstadoPreArmado(rawData);
+      procesarEstado(estado);
+    });
+
+    socket.on('tiempo_actualizado', (snapshot) => {
+      if (typeof snapshot?.tiempoRestanteSeg === 'number') {
+        setTiempoRestante(snapshot.tiempoRestanteSeg);
+      }
+      if (typeof snapshot?.tiempoInicialSeg === 'number') {
+        setTiempoInicial(snapshot.tiempoInicialSeg);
+      }
+      if (typeof snapshot?.errores === 'number') {
+        setErroresJuego(snapshot.errores);
+      }
+      if (typeof snapshot?.maxErrores === 'number') {
+        setMaxErroresJuego(snapshot.maxErrores);
+      }
+    });
+
+    socket.on('penalizacion_aplicada', (penalizacion) => {
+      if (typeof penalizacion?.tiempoRestanteSeg === 'number') {
+        setTiempoRestante(penalizacion.tiempoRestanteSeg);
+      }
+      if (typeof penalizacion?.errores === 'number') {
+        setErroresJuego(penalizacion.errores);
+      }
+      setPenalizacionBanner({
+        posicion: penalizacion?.posicion ?? '?',
+        descuentoSeg: penalizacion?.descuentoSeg ?? 0,
+      });
+      if (timeoutPenalizacionRef.current) {
+        clearTimeout(timeoutPenalizacionRef.current);
+      }
+      timeoutPenalizacionRef.current = setTimeout(() => {
+        setPenalizacionBanner(null);
+      }, 3500);
+    });
+
+    socket.on('resultado_juego', (resultado) => {
+      if (!cambioDetectadoRef.current) {
+        return;
+      }
+      if (typeof resultado?.tiempoRestanteSeg === 'number') {
+        setTiempoRestante(resultado.tiempoRestanteSeg);
+      }
+      if (typeof resultado?.errores === 'number') {
+        setErroresJuego(resultado.errores);
+      }
+      mostrarResultadoTemporal(resultado?.resultado, resultado?.motivo);
+    });
 
     return () => {
-      clearTimeout(timeoutInicial);
-      clearInterval(interval);
+      socket.off('connect');
+      socket.off('disconnect');
+      socket.off('connect_error');
+      socket.off('estado_actualizado');
+      socket.off('tiempo_actualizado');
+      socket.off('penalizacion_aplicada');
+      socket.off('resultado_juego');
+      socket.disconnect();
+      setSocketConectado(false);
     };
-  }, [modoSimulacion, pollingActivo, intervaloMs, consultarEstado]);
+  }, [modoSimulacion, pollingActivo, procesarEstado, mostrarResultadoTemporal]);
 
   const limpiarHistorial = () => {
     setHistorialCambios([]);
@@ -228,7 +366,22 @@ export default function PanelPreArmado() {
   if (cambioDetectado) {
     return (
       <>
-        <Cronometro />
+        <Cronometro
+          tiempoServidor={tiempoRestante}
+          tiempoInicial={tiempoInicial}
+          errores={erroresJuego}
+          maxErrores={maxErroresJuego}
+          penalizacion={penalizacionBanner}
+          resultadoJuego={resultadoJuego}
+          modoSimulacion={modoSimulacion}
+        />
+        {resultadoJuego && !modoSimulacion && (
+          <div className="acciones">
+            <button type="button" className="btn" onClick={volverAPreArmado}>
+              Volver al pre-armado
+            </button>
+          </div>
+        )}
         {modoSimulacion && (
           <div className="acciones">
             <button
@@ -246,16 +399,19 @@ export default function PanelPreArmado() {
 
   return (
     <>
-      <h1>Panel de Pre-Armado</h1>
-      <p className="servidor-url">Servidor: {BASE_URL} (GET /imagen1 · GET /estado)</p>
+      <header className="hud-header">
+        <span className="hud-kicker">PROTOBOMB · GUÍA DE ARMADO</span>
+        <h1>Conecta los cables de tu Protoboard</h1>
+        <p className="servidor-url">Conectado a: {BASE_URL}</p>
+      </header>
 
       <div className="caja">
-        <h2>🖼️ Imagen de Pre-Armado (Base de Datos)</h2>
+        <h2>🖼️ Esquema de conexión</h2>
 
         <div className="estado-badge estado-espera">
           {estadoServidor !== null
-            ? `⚪ En espera de cambio desde Android (estado = ${estadoServidor})`
-            : '⚪ En espera de cambio desde Android'}
+            ? `⚪ Esperando inicio de partida (estado = ${estadoServidor})`
+            : '⚪ Esperando inicio de partida'}
         </div>
 
         {imagenInfo && (imagenInfo.id || imagenInfo.info) && (
@@ -313,6 +469,7 @@ export default function PanelPreArmado() {
         estadoActual={estadoServidor}
         estadoAnterior={estadoAnterior}
         pollingActivo={pollingActivo}
+        socketConectado={socketConectado && !modoSimulacion && pollingActivo}
         modoSimulacion={modoSimulacion}
         modoDirectoBD={false}
         intervaloMs={intervaloMs}

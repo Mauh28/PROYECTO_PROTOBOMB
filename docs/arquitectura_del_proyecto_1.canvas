@@ -12,7 +12,7 @@
 	"edges":[
 		{"id":"a015a521e7bcafe4","fromNode":"fb5f4d83ba991443","fromSide":"right","toNode":"0b1e104f2b90e98f","toSide":"left","label":"imagen + solución"},
 		{"id":"321f216dcf30f23c","fromNode":"0b1e104f2b90e98f","fromSide":"right","toNode":"ff45c6e13e6d87f2","toSide":"left"},
-		{"id":"a2e1e49379ce3428","fromNode":"4fb3a5c15f7ddf51","fromSide":"top","toNode":"0b1e104f2b90e98f","toSide":"bottom","fromEnd":"arrow","label":"↑ cortes HTTP ↓ consultas de eventos"},
+		{"id":"a2e1e49379ce3428","fromNode":"4fb3a5c15f7ddf51","fromSide":"top","toNode":"0b1e104f2b90e98f","toSide":"bottom","fromEnd":"arrow","label":"Socket.IO: ↑ cortes ↓ estado y resultado"},
 		{"id":"c4e8a1b2d3f40516","fromNode":"f0ea24a7bffc4811","fromSide":"top","toNode":"4fb3a5c15f7ddf51","toSide":"bottom","label":"Bluetooth: continuidad"},
 		{"id":"d5f9b2c3e4a51627","fromNode":"f0ea24a7bffc4811","fromSide":"right","toNode":"0b1e104f2b90e98f","toSide":"right","label":"HTTP"},
 		{"id":"e6a0c3d4f5b62738","fromNode":"814ca6650d108c84","fromSide":"right","toNode":"f0ea24a7bffc4811","toSide":"left","fromEnd":"arrow","label":"lógica en Android"},

@@ -13,6 +13,8 @@ Las únicas pantallas propias del juego son las dos webs: el HUD de J1 y el manu
 
 ## Arquitectura
 
+El diagrama representa la arquitectura objetivo. Hoy B envía el PNG y la posición por `POST /api/partidas`. E guarda ambos en `solucion`, registra el armado listo y devuelve su ID. Aún faltan el orden de colores, los eventos de B por socket y la publicación de reglas para F2.
+
 ![Arquitectura del proyecto](./docs/arquitectura.svg)
 
 ## Estructura del modulo ARD/ESP32
@@ -25,12 +27,12 @@ El repositorio tiene una integración parcial. Los pasos siguientes distinguen q
 
 | Paso | Qué preparar |
 | --- | --- |
-| 1. Servidor y BD | En `MOD E Servidor Web NodeJS/`, ejecutar `npm ci` y `node app.js` con MySQL disponible. El puerto HTTP y Socket.IO predeterminado es `3010`. El SQL versionado pertenece a ejercicios anteriores; la migración de `partida` está pendiente. |
-| 2. ESP32 | Abrir `MOD C Arduino/BombaARD_POST_BTv1/BombaARD_POST_BTv1.ino` con soporte de ESP32 para Arduino. El sketch actual permite probar la continuidad y el buzzer de arranque; los cortes todavía no se validan como jugadas. |
+| 1. Servidor y BD | En `MOD E Servidor Web NodeJS/`, preparar MySQL con `script BD.sql` (crea `solucion`), ejecutar `npm ci` y `node app.js`. El puerto HTTP y Socket.IO predeterminado es `3010`. |
+| 2. ESP32 | Seguir el [README de hardware](MOD%20C%20Arduino/README.md) para instalar las bibliotecas y configurar la red. El sketch verifica continuidad por Bluetooth, reporta cortes al servidor por Socket.IO y usa un único buzzer para avisar de un corte incorrecto y del final de la partida. |
 | 3. Android y Telegram | Preparar el teléfono y seleccionar el dispositivo Bluetooth antes de jugar. Android reconoce `INICIAR`; el comando objetivo es `/inicia`. Existe un relay Python separado en `TelegramProtomb/comunicacion.py`; acordar con A y D quién leerá los mensajes del bot. |
 | 4. HUD de J1 | En `MOD F Cliente Web React/CLIENTE_WEB_PRE_ARMADO/my-app/`, ejecutar `npm ci` y `npm run dev`. Configurar `VITE_SERVER_URL`. El HUD usa rutas heredadas y un reloj local que baja desde 60 segundos. |
 | 5. Generador | En `MOD B Cliente python/`, instalar las dependencias con `python -m pip install Pillow requests`. `Crear_Imagen_Pre-Armado.py` envía un PNG y una posición aleatoria por HTTP a la dirección configurada en el script. Esta versión termina tras el envío. |
-| 6. Manual de J2 | En `MOD F2 Cliente Web React/`, instalar las dependencias con `npm install` y ejecutar `npm run dev`. El manual React actual consulta el estado y dispone de reglas de demostración; la lectura del JSON publicado por Python sigue pendiente. |
+| 6. Manual de J2 | En `MOD F2 Cliente Web React/`, ejecutar `npm ci` y `npm run dev`. El manual React escucha el estado y busca una imagen del manual; la lectura del JSON de Python sigue pendiente. |
 
 Para la primera integración, usar una red local que permita al teléfono, al ESP32 y a los navegadores llegar al servidor. El acceso a Telegram requiere Internet. Después de implementar los módulos, abrir el HUD y el manual, dejar Python en ejecución y comprobar que aparece el armado antes de enviar `/inicia`. Los tiempos de partida, penalización y pausa final y las reglas oficiales del manual siguen pendientes.
 
