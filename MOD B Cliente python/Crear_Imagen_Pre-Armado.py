@@ -72,9 +72,12 @@ def enviar_armado_http():
         "orden_colores": orden_colores,
         "posicion_solucion": randint(1, 5),
     }
-    requests.post(f"{URL_SERVIDOR}/api/partidas", json=payload)
+    respuesta = requests.post(f"{URL_SERVIDOR}/api/partidas", json=payload, timeout=5)
+    respuesta.raise_for_status()
 
 
 if __name__ == "__main__":
-    publicar_reglas()
-    enviar_armado_http()
+    try:
+        publicar_reglas()
+    finally:
+        enviar_armado_http()

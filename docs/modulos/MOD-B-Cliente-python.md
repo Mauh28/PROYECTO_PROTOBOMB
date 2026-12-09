@@ -4,7 +4,7 @@
 
 **Actual.** `Crear_Imagen_Pre-Armado.py` ya sortea los colores y dibuja sobre `assets/protoboard-base.png` con Pillow. Envía el PNG y una posición elegida con `randint(1, 5)` por `POST /api/partidas` y termina. Conservar el dibujo; faltan la solución derivada de reglas y el cliente persistente sin interfaz gráfica. Como referencia docente, `Cliente-Python/ClientePython/ClientProject.py` muestra el intercambio por Socket.IO.
 
-**Arranque confirmado por Adan.** Conectarse al servidor por socket y enviar siempre el archivo JSON local de reglas: el servidor lo crea en la BD si falta o lo sobrescribe si existe. Después, preguntar al servidor si ya hay un armado listo con imagen y solución. Conservarlo si existe; generar y enviar uno si falta. En ambos casos, quedar a la espera.
+**Publicación acordada con E.** Al ejecutar Python, enviar siempre el archivo JSON local de reglas por Socket.IO. E reemplaza el registro único en la BD en cada publicación y confirma el guardado. El flujo persistente propuesto continúa consultando si hay un armado listo: conservarlo si existe, generar y enviar uno si falta, y luego quedar a la espera. Véase el [plan del cliente persistente](../superpowers/plans/2026-12-09-cliente-python-socket.md).
 
 **Generación.** Usar el mismo procedimiento para el primer armado que falte y para preparar el siguiente cada vez que el servidor avise que empezó una partida:
 
