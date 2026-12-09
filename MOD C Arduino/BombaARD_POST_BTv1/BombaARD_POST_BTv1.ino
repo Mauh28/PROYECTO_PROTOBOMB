@@ -46,15 +46,18 @@ const uint16_t SERVER_PORT = 3010;
 const char* SOCKET_PATH = "/socket.io/?modulo=arduino&EIO=4";
 const char* EVENTO_CORTE = "cable_desconectado";
 
-const char* WIFI_SSID = "UAS/DOCENTES";
-const char* WIFI_PASS = "print('estas_reprobado')";
+const char* WIFI_SSID = "Acer Felipe";
+const char* WIFI_PASS = "felipe2005";
+//const char* WIFI_SSID = "UAS/DOCENTES";
+//const char* WIFI_PASS = "print('estas_reprobado')";
 WiFiMulti wifiMulti;
 SocketIOclient socketIO;
 QueueHandle_t colaEventos;
 QueueHandle_t colaFeedback;
 bool socketIniciado = false;
 bool socketConectado = false;
-bool desconexionReportada = true;
+bool desconexionReportada = false;
+bool wifiConectado = false;
 
 // Bandera de estado: solo permite sonar resultado si se observo una partida activa en esta sesion
 bool puedeSonarResultado = false;
@@ -310,26 +313,113 @@ void playShockwaveExplosion(int pin) {
   noTone(pin);
 }
 
+const char* wifiStatusTexto(wl_status_t status) {
+  switch (status) {
+    case WL_NO_SSID_AVAIL: return "WL_NO_SSID_AVAIL (red no encontrada / posible 5 GHz)";
+    case WL_CONNECT_FAILED: return "WL_CONNECT_FAILED (clave o autenticacion rechazada)";
+    case WL_CONNECTION_LOST: return "WL_CONNECTION_LOST";
+    case WL_DISCONNECTED: return "WL_DISCONNECTED";
+    case WL_IDLE_STATUS: return "WL_IDLE_STATUS";
+    case WL_CONNECTED: return "WL_CONNECTED";
+    default: return "OTRO";
+  }
+}
+
+void diagnosticarConexionServidor() {
+  WiFiClient probe;
+  Serial.printf("[Diag] Probando TCP a %s:%u...\n", SERVER_HOST, SERVER_PORT);
+
+  if (!probe.connect(SERVER_HOST, SERVER_PORT, 2000)) {
+    Serial.printf("[Diag] TCP FALLO hacia %s:%u (firewall, servidor caido o aislamiento de red)\n",
+      SERVER_HOST, SERVER_PORT);
+    return;
+  }
+
+  Serial.printf("[Diag] TCP OK hacia %s:%u. Probando HTTP polling...\n", SERVER_HOST, SERVER_PORT);
+  probe.print(String("GET ") + SOCKET_PATH + "&transport=polling HTTP/1.1\r\n" +
+              "Host: " + SERVER_HOST + ":" + SERVER_PORT + "\r\n" +
+              "Connection: close\r\n\r\n");
+
+  unsigned long inicio = millis();
+  while (!probe.available() && millis() - inicio < 2000) {
+    vTaskDelay(pdMS_TO_TICKS(20));
+  }
+
+  if (probe.available()) {
+    String statusLine = probe.readStringUntil('\n');
+    statusLine.trim();
+    Serial.printf("[Diag] Respuesta HTTP: %s\n", statusLine.c_str());
+  } else {
+    Serial.println("[Diag] TCP conecto pero el servidor no respondio HTTP en 2s");
+  }
+
+  probe.stop();
+}
+
 void tareaSocket(void* param) {
   int posicion;
+  bool wifiIntentoReportado = false;
+  int ultimoWifiEstado = -1;
+  unsigned long ultimoLogWifiMs = 0;
+  unsigned long ultimoDiagSocketMs = 0;
+
   for (;;) {
     if (WiFi.status() != WL_CONNECTED) {
+      if (wifiConectado) {
+        wifiConectado = false;
+        wifiIntentoReportado = false;
+        ultimoWifiEstado = -1;
+        Serial.println("[WiFi] Conexion perdida");
+      }
+
       socketConectado = false;
       puedeSonarResultado = false;
       if (!desconexionReportada) {
         Serial.println("[SocketIO] Desconectado");
         desconexionReportada = true;
       }
-      wifiMulti.run();
+
+      if (!wifiIntentoReportado) {
+        Serial.printf("[WiFi] Conectando a %s...\n", WIFI_SSID);
+        wifiIntentoReportado = true;
+        ultimoLogWifiMs = millis();
+      }
+
+      wl_status_t estado = (wl_status_t)wifiMulti.run();
+      unsigned long ahora = millis();
+      if (estado != WL_CONNECTED && ((int)estado != ultimoWifiEstado || ahora - ultimoLogWifiMs >= 10000)) {
+        ultimoWifiEstado = (int)estado;
+        ultimoLogWifiMs = ahora;
+        Serial.printf("[WiFi] Sin conexion -> %s (%d)\n", wifiStatusTexto(estado), (int)estado);
+      }
+
       vTaskDelay(pdMS_TO_TICKS(250));
       continue;
     }
 
+    if (!wifiConectado) {
+      wifiConectado = true;
+      wifiIntentoReportado = false;
+      ultimoWifiEstado = WL_CONNECTED;
+      Serial.printf("[WiFi] Conectado! IP: %s | Mascara: %s | GW: %s | Canal: %d | BSSID: %s | RSSI: %d dBm\n",
+        WiFi.localIP().toString().c_str(),
+        WiFi.subnetMask().toString().c_str(),
+        WiFi.gatewayIP().toString().c_str(),
+        WiFi.channel(),
+        WiFi.BSSIDstr().c_str(),
+        WiFi.RSSI());
+    }
+
     if (!socketIniciado) {
+      diagnosticarConexionServidor();
+      desconexionReportada = false;
+      Serial.printf("[SocketIO] Iniciando cliente hacia %s:%u%s\n", SERVER_HOST, SERVER_PORT, SOCKET_PATH);
       socketIO.begin(SERVER_HOST, SERVER_PORT, SOCKET_PATH);
+      socketIO.setExtraHeaders("");
       socketIO.onEvent(socketIOEvent);
       socketIO.setReconnectInterval(3000);
       socketIniciado = true;
+      ultimoDiagSocketMs = millis();
     }
 
     socketIO.loop();
@@ -340,6 +430,10 @@ void tareaSocket(void* param) {
           xQueueReceive(colaEventos, &posicion, 0);
         }
       }
+    } else if (millis() - ultimoDiagSocketMs >= 10000) {
+      ultimoDiagSocketMs = millis();
+      Serial.printf("[SocketIO] Sin conexion con %s:%u (reintentando...)\n", SERVER_HOST, SERVER_PORT);
+      diagnosticarConexionServidor();
     }
 
     vTaskDelay(pdMS_TO_TICKS(5));
@@ -359,6 +453,7 @@ void imprimirFilaTabla() {
 void setup() {
   MySerial.begin(9600, SERIAL_8N1, MySerialRX, MySerialTX);
   Serial.begin(115200);
+  WiFi.mode(WIFI_STA);
   wifiMulti.addAP(WIFI_SSID, WIFI_PASS);
 
   pinMode(LED_ERROR_PIN, OUTPUT);
@@ -366,7 +461,6 @@ void setup() {
 
   colaEventos = xQueueCreate(16, sizeof(int));
   colaFeedback = xQueueCreate(8, sizeof(FeedbackTipo));
-  xTaskCreatePinnedToCore(tareaSocket, "TareaSocket", 8192, NULL, 1, NULL, 0);
 
   for (int i = 0; i < NUM_CABLES; i++) {
     pinMode(cables[i].pin, INPUT_PULLUP);
@@ -377,6 +471,8 @@ void setup() {
   Serial.println("C1    | C2    | C3    | C4    | C5    | TODOS");
   Serial.println("------|-------|-------|-------|-------|------");
   imprimirFilaTabla();
+
+  xTaskCreatePinnedToCore(tareaSocket, "TareaSocket", 8192, NULL, 1, NULL, 0);
 
   // Prueba del buzzer al iniciar
   //playShockwaveExplosion(SPEAKER_PIN);
