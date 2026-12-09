@@ -1,4 +1,5 @@
 
+import html
 import time, requests
 
 TOKEN = "8990981558:AAExkbtqg1JilrYUHVmO-oMA7R3373kQ7Bk"  #
@@ -24,7 +25,9 @@ TECLADO_ARTIFICIERO = {
         ["Posición 1", "Posición 2", "Posición 3"],
         ["Posición 4", "Posición 5"]
     ],
-    "resize_keyboard": True
+    "resize_keyboard": True,
+    "is_persistent": True,
+    "input_field_placeholder": "Describe los cables..."
 }
 
 TECLADO_EXPERTO = {
@@ -33,7 +36,9 @@ TECLADO_EXPERTO = {
         ["Corta 4", "Corta 5", "Espera"],
         ["¿Qué colores ves?"]
     ],
-    "resize_keyboard": True
+    "resize_keyboard": True,
+    "is_persistent": True,
+    "input_field_placeholder": "Envía instrucciones..."
 }
 
 REMOVER_TECLADO = {"remove_keyboard": True}
@@ -41,16 +46,80 @@ REMOVER_TECLADO = {"remove_keyboard": True}
 session = requests.Session()
 
 
-def enviar_tg(chat_id, texto, reply_markup=None):
-    payload = {"chat_id": chat_id, "text": texto}
+def tg_post(metodo, payload, timeout=5):
+    try:
+        r = session.post(f"{TG_URL}/{metodo}", json=payload, timeout=timeout)
+        data = r.json() if r.content else {}
+        if r.ok and data.get("ok", True):
+            return data
+        print(f"Error en {metodo} ({r.status_code}): {r.text}")
+    except (requests.RequestException, ValueError) as e:
+        print(f"Error de red en {metodo}:", e)
+    return None
+
+
+def enviar_tg(chat_id, texto, reply_markup=None, disable_notification=False):
+    payload = {
+        "chat_id": chat_id,
+        "text": texto,
+        "parse_mode": "HTML",
+        "disable_notification": disable_notification
+    }
     if reply_markup is not None:
         payload["reply_markup"] = reply_markup
-    try:
-        r = session.post(f"{TG_URL}/sendMessage", json=payload, timeout=5)
-        if not r.ok:
-            print(f"Error enviando a {chat_id} ({r.status_code}): {r.text}")
-    except requests.RequestException as e:
-        print(f"Error de red enviando a {chat_id}:", e)
+    res = tg_post("sendMessage", payload)
+    if res and isinstance(res.get("result"), dict):
+        return res["result"].get("message_id")
+    return None
+
+
+def editar_tg(chat_id, message_id, texto):
+    if not message_id:
+        return
+    tg_post("editMessageText", {
+        "chat_id": chat_id,
+        "message_id": message_id,
+        "text": texto,
+        "parse_mode": "HTML"
+    })
+
+
+def fijar_tg(chat_id, message_id):
+    if message_id:
+        tg_post("pinChatMessage", {
+            "chat_id": chat_id,
+            "message_id": message_id,
+            "disable_notification": True
+        })
+
+
+def desfijar_tg(chat_id, message_id):
+    if message_id:
+        tg_post("unpinChatMessage", {"chat_id": chat_id, "message_id": message_id})
+
+
+def eliminar_mensaje_tg(chat_id, message_id):
+    if message_id:
+        tg_post("deleteMessage", {"chat_id": chat_id, "message_id": message_id})
+
+
+def reaccionar_tg(chat_id, message_id, emoji="👍"):
+    if message_id:
+        tg_post("setMessageReaction", {
+            "chat_id": chat_id,
+            "message_id": message_id,
+            "reaction": [{"type": "emoji", "emoji": emoji}]
+        })
+
+
+def registrar_comandos():
+    tg_post("setMyCommands", {
+        "commands": [
+            {"command": "start", "description": "Ver tu rol y reglas básicas"},
+            {"command": "ayuda", "description": "Recordar instrucciones del canal"},
+            {"command": "tiempo", "description": "Consultar tiempo restante y errores"}
+        ]
+    })
 
 
 def consultar_estado():
@@ -95,46 +164,73 @@ def obtener_updates(offset):
         return []
 
 
-def responder_comando(remitente, texto):
+def formatear_estado_hud(estado):
+    tiempo = int((estado or {}).get("tiempoRestanteSeg", 0))
+    errores = (estado or {}).get("errores", 0)
+    max_errores = (estado or {}).get("maxErrores", 3)
+    return f"⏱️ Tiempo: <b>{tiempo}s</b> | Errores: <b>{errores}/{max_errores}</b>"
+
+
+def responder_comando(remitente, texto, estado=None):
     cmd = texto.split()[0].lower()
     if cmd in ("/start", "/ayuda"):
         rol = "💣 Artificiero" if remitente == ID_ARTIFICIERO else "📘 Experto"
         enviar_tg(
             remitente,
-            f"Rol: {rol}. Comunicación solo por texto (sin fotos ni audios)."
+            f"<b>Rol:</b> {rol}. Comunicación solo por texto (sin fotos ni audios)."
         )
+        return True
+    if cmd == "/tiempo":
+        if esta_activo(estado):
+            enviar_tg(remitente, formatear_estado_hud(estado))
+        else:
+            enviar_tg(remitente, "⏳ La partida aún no inicia.")
         return True
     return cmd.startswith("/")
 
 
 def mensaje_cierre_por_resultado(resultado):
     if resultado == "victoria":
-        return "🎉 ¡BOMBA DESACTIVADA! Victoria."
+        return "🎉 <b>¡BOMBA DESACTIVADA!</b> Victoria."
     if resultado == "derrota":
-        return "💥 ¡BOOM! Derrota."
-    return "🛑 Partida cancelada por el servidor."
+        return "💥 <b>¡BOOM!</b> Derrota."
+    return "🛑 <b>Partida cancelada</b> por el servidor."
 
 
-def cerrar_canal(texto):
+def cerrar_canal(texto, pines=None):
+    if pines:
+        for chat_id, msg_id in pines.items():
+            desfijar_tg(chat_id, msg_id)
     enviar_tg(ID_ARTIFICIERO, texto, reply_markup=REMOVER_TECLADO)
     enviar_tg(ID_EXPERTO, texto, reply_markup=REMOVER_TECLADO)
 
 
 def bucle_intermediario(offset, estado_inicial):
-    errores_previos = (estado_inicial or {}).get("errores", 0)
+    estado_actual = estado_inicial or {}
+    errores_previos = estado_actual.get("errores", 0)
+    alerta_30s_enviada = False
 
     enviar_tg(
         ID_ARTIFICIERO,
-        "💣 Canal abierto. Describe los cables al Experto.",
+        "💣 <b>Canal abierto.</b> Describe los cables al Experto.",
         reply_markup=TECLADO_ARTIFICIERO
     )
     enviar_tg(
         ID_EXPERTO,
-        "🚨 ¡Bomba armada! Guía al Artificiero.",
+        "🚨 <b>¡Bomba armada!</b> Guía al Artificiero.",
         reply_markup=TECLADO_EXPERTO
     )
 
+    texto_pin = formatear_estado_hud(estado_actual)
+    pines = {
+        ID_ARTIFICIERO: enviar_tg(ID_ARTIFICIERO, texto_pin, disable_notification=True),
+        ID_EXPERTO: enviar_tg(ID_EXPERTO, texto_pin, disable_notification=True)
+    }
+    for chat_id, msg_id in pines.items():
+        fijar_tg(chat_id, msg_id)
+
     ultima_consulta = time.monotonic()
+    ultimo_refresco_pin = ultima_consulta
 
     while True:
         ahora = time.monotonic()
@@ -142,39 +238,58 @@ def bucle_intermediario(offset, estado_inicial):
             ultima_consulta = ahora
             estado = consultar_estado()
             if estado is not None:
+                estado_actual = estado
                 if not esta_activo(estado):
-                    cerrar_canal(mensaje_cierre_por_resultado(estado.get("resultado")))
+                    cerrar_canal(mensaje_cierre_por_resultado(estado.get("resultado")), pines)
                     return offset
 
                 errores_actuales = estado.get("errores", 0)
-                if errores_actuales > errores_previos:
+                hubo_error = errores_actuales > errores_previos
+                if hubo_error:
                     errores_previos = errores_actuales
                     descuento_s = estado.get("ultimoDescuentoSeg", 0)
                     enviar_tg(
                         ID_ARTIFICIERO,
-                        f"⚠️ Corte incorrecto ({errores_actuales}): -{descuento_s}s."
+                        f"<b>⚠️ Corte incorrecto ({errores_actuales}):</b> -{descuento_s}s."
                     )
+
+                tiempo_restante = int(estado.get("tiempoRestanteSeg", 0))
+                if not alerta_30s_enviada and 0 < tiempo_restante <= 30:
+                    alerta_30s_enviada = True
+                    enviar_tg(ID_ARTIFICIERO, "⏰ <b>¡Quedan 30 segundos o menos!</b>")
+                    enviar_tg(ID_EXPERTO, "⏰ <b>¡Quedan 30 segundos o menos!</b>")
+
+                if hubo_error or (ahora - ultimo_refresco_pin >= 5.0):
+                    nuevo_texto_pin = formatear_estado_hud(estado)
+                    if nuevo_texto_pin != texto_pin:
+                        texto_pin = nuevo_texto_pin
+                        ultimo_refresco_pin = ahora
+                        for chat_id, msg_id in pines.items():
+                            editar_tg(chat_id, msg_id, texto_pin)
 
         for update in obtener_updates(offset):
             offset = update["update_id"] + 1
             msg = update.get("message") or {}
             chat = msg.get("chat") or {}
             remitente = chat.get("id")
+            msg_id = msg.get("message_id")
 
             if chat.get("type") != "private" or remitente not in pareja:
                 continue
 
             texto = (msg.get("text") or "").strip()
             if not texto:
+                eliminar_mensaje_tg(remitente, msg_id)
                 enviar_tg(remitente, "🚫 Solo se permiten mensajes de texto durante la partida.")
                 continue
 
-            if responder_comando(remitente, texto):
+            if responder_comando(remitente, texto, estado_actual):
                 continue
 
             destinatario = pareja[remitente]
-            rol = "💣 [Artificiero]" if remitente == ID_ARTIFICIERO else "📘 [Experto]"
-            enviar_tg(destinatario, f"{rol}: {texto}")
+            rol = "💣 <b>[Artificiero]</b>" if remitente == ID_ARTIFICIERO else "📘 <b>[Experto]</b>"
+            if enviar_tg(destinatario, f"{rol}: {html.escape(texto)}"):
+                reaccionar_tg(remitente, msg_id, "👍")
 
 
 def esperar_estado_inicio(offset):
@@ -195,12 +310,14 @@ def esperar_estado_inicio(offset):
             msg = update.get("message") or {}
             chat = msg.get("chat") or {}
             remitente = chat.get("id")
+            msg_id = msg.get("message_id")
 
             if chat.get("type") != "private" or remitente not in pareja:
                 continue
 
             texto = (msg.get("text") or "").strip()
             if not texto:
+                eliminar_mensaje_tg(remitente, msg_id)
                 enviar_tg(remitente, "🚫 Solo se permiten mensajes de texto.")
                 continue
 
@@ -212,6 +329,7 @@ def esperar_estado_inicio(offset):
 
 if __name__ == "__main__":
     try:
+        registrar_comandos()
         offset_actual = limpiar_cola_updates()
         while True:
             offset_actual, estado_actual = esperar_estado_inicio(offset_actual)
