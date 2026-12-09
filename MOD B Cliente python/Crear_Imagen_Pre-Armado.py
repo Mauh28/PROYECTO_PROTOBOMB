@@ -9,7 +9,6 @@ import requests
 
 from evaluador_reglas import cargar_reglas
 
-
 URL_SERVIDOR = "http://172.16.184.225:3010"
 carpeta = Path(__file__).resolve().parent
 
@@ -77,9 +76,5 @@ def enviar_armado_http():
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--publicar-reglas", action="store_true", help="Publica solo las reglas, sin enviar un armado.")
-    args = parser.parse_args()
     publicar_reglas()
-    if not args.publicar_reglas:
-        enviar_armado_http()
+    enviar_armado_http()
