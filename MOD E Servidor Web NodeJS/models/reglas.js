@@ -18,7 +18,13 @@ function parsearReglas(raw) {
 }
 
 function validarEstructuraReglas(entrada) {
-	const reglas = parsearReglas(entrada);
+	const objeto = parsearReglas(entrada);
+	if (!objeto || typeof objeto !== 'object' || Array.isArray(objeto)) {
+		return null;
+	}
+
+	const candidato = objeto.reglas ?? objeto.reglas_json ?? objeto;
+	const reglas = parsearReglas(candidato);
 	if (!reglas || typeof reglas !== 'object' || Array.isArray(reglas)) {
 		return null;
 	}
@@ -46,6 +52,9 @@ const reglasModel = {};
 
 reglasModel.validarEstructuraReglas = validarEstructuraReglas;
 
+/**
+ * Borra el contenido previo de reglas_manual e inserta el nuevo conjunto de reglas dentro de una transaccion.
+ */
 reglasModel.guardarReglas = (reglasEntrada, callback) => {
 	const reglasValidas = validarEstructuraReglas(reglasEntrada);
 	if (!reglasValidas) {
@@ -54,24 +63,50 @@ reglasModel.guardarReglas = (reglasEntrada, callback) => {
 		return callback(err, null);
 	}
 
-	const query = `
-		INSERT INTO reglas_manual (id, version, reglas_json)
-		VALUES (1, ?, ?)
-		ON DUPLICATE KEY UPDATE
-			version = VALUES(version),
-			reglas_json = VALUES(reglas_json)
-	`;
-
-	pool.query(query, [reglasValidas.version, JSON.stringify(reglasValidas)], (err, result) => {
-		if (err) {
-			return callback(err, null);
+	pool.getConnection((connErr, conn) => {
+		if (connErr) {
+			return callback(connErr, null);
 		}
-		return callback(null, { version: reglasValidas.version, result });
+
+		const finalizarConError = (err) => {
+			conn.rollback(() => {
+				conn.release();
+				callback(err, null);
+			});
+		};
+
+		conn.beginTransaction((txErr) => {
+			if (txErr) {
+				conn.release();
+				return callback(txErr, null);
+			}
+
+			conn.query('DELETE FROM reglas_manual', (delErr) => {
+				if (delErr) {
+					return finalizarConError(delErr);
+				}
+
+				const insertQuery = 'INSERT INTO reglas_manual (id, version, reglas_json) VALUES (?, ?, ?)';
+				conn.query(insertQuery, [1, reglasValidas.version, JSON.stringify(reglasValidas)], (insErr, result) => {
+					if (insErr) {
+						return finalizarConError(insErr);
+					}
+
+					conn.commit((commitErr) => {
+						if (commitErr) {
+							return finalizarConError(commitErr);
+						}
+						conn.release();
+						return callback(null, { version: reglasValidas.version, result });
+					});
+				});
+			});
+		});
 	});
 };
 
 reglasModel.obtenerReglas = (callback) => {
-	const query = 'SELECT id, version, reglas_json, actualizado_en FROM reglas_manual WHERE id = 1 LIMIT 1';
+	const query = 'SELECT id, version, reglas_json, actualizado_en FROM reglas_manual ORDER BY id DESC LIMIT 1';
 	pool.query(query, (err, rows) => {
 		if (err) {
 			return callback(err, null);
