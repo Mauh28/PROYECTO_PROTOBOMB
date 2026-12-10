@@ -4,7 +4,7 @@ import time, requests
 
 TOKEN = "8990981558:AAExkbtqg1JilrYUHVmO-oMA7R3373kQ7Bk"  #
 TG_URL = f"https://api.telegram.org/bot{TOKEN}"
-SERVER_BASE = "http://172.16.184.225:3010"
+SERVER_BASE = "http://192.168.137.83:3010"
 #SERVER_BASE = "http://localhost:3010"
 
 SERVIDOR_URL = f"{SERVER_BASE}/api/estado"
