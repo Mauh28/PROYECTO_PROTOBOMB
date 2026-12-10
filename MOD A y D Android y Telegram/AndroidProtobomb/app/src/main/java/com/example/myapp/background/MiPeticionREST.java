@@ -20,13 +20,13 @@ public class MiPeticionREST extends AsyncTask<String,String,String> {
     String resultado = "";
     int offset;
 
-    private String serverIp = "172.16.184.225";
+    private String serverIp = "192.168.137.83";
 
     // Aby 8990981558:AAExkbtqg1JilrYUHVmO-oMA7R3373kQ7Bk 8338452778
     // Isabel 8178912720:AAGbjJ7dC-GM72qG8FVP27D8NlPL8J4GxYo 8988285896
     // mau 8714770526:AAF7xHdHR8hA7mFsGB80_hN7FIB30RC3JOI 2048888975
-    private String botTel = "8178912720:AAGbjJ7dC-GM72qG8FVP27D8NlPL8J4GxYo";
-    private String chatId = "8988285896";
+    private String botTel = "8990981558:AAExkbtqg1JilrYUHVmO-oMA7R3373kQ7Bk";
+    private String chatId = "8338452778";
 
     public MiPeticionREST(TextView output){
         offset = 0;

@@ -1,6 +1,9 @@
 
 import html
-import time, requests
+import threading
+import time
+import requests
+import socketio
 
 TOKEN = "8990981558:AAExkbtqg1JilrYUHVmO-oMA7R3373kQ7Bk"  #
 TG_URL = f"https://api.telegram.org/bot{TOKEN}"
@@ -122,6 +125,73 @@ def registrar_comandos():
     })
 
 
+sio = socketio.Client(reconnection=True, reconnection_delay=1)
+estado_lock = threading.Lock()
+evento_estado = threading.Event()
+estado_remoto = {}
+
+
+@sio.event
+def connect():
+    print(f"[Socket.IO] Conectado a {SERVER_BASE}")
+
+
+@sio.event
+def disconnect():
+    print("[Socket.IO] Desconectado del servidor")
+
+
+@sio.on("estado_actualizado")
+def on_estado_actualizado(data):
+    if not isinstance(data, dict):
+        return
+    with estado_lock:
+        estado_remoto.clear()
+        estado_remoto.update(data)
+    evento_estado.set()
+
+
+@sio.on("tiempo_actualizado")
+def on_tiempo_actualizado(data):
+    if not isinstance(data, dict):
+        return
+    with estado_lock:
+        estado_remoto.update(data)
+
+
+@sio.on("penalizacion_aplicada")
+def on_penalizacion_aplicada(data):
+    if not isinstance(data, dict):
+        return
+    with estado_lock:
+        if "errores" in data:
+            estado_remoto["errores"] = data["errores"]
+        if "descuentoSeg" in data:
+            estado_remoto["ultimoDescuentoSeg"] = data["descuentoSeg"]
+        elif "ultimoDescuentoSeg" in data:
+            estado_remoto["ultimoDescuentoSeg"] = data["ultimoDescuentoSeg"]
+
+
+@sio.on("resultado_juego")
+def on_resultado_juego(data):
+    if not isinstance(data, dict):
+        return
+    with estado_lock:
+        estado_remoto.update(data)
+        if data.get("resultado") is not None:
+            estado_remoto["fase"] = "finalizada"
+    evento_estado.set()
+
+
+def conectar_socket():
+    if sio.connected:
+        return
+    try:
+        sio.connect(SERVER_BASE, transports=["websocket", "polling"], wait_timeout=5)
+    except Exception as e:
+        print("[Socket.IO] No se pudo conectar aún (se usará respaldo HTTP):", e)
+
+
 def consultar_estado():
     try:
         r = session.get(SERVIDOR_URL, timeout=3)
@@ -130,6 +200,14 @@ def consultar_estado():
     except (requests.RequestException, ValueError) as e:
         print("Error consultando /api/estado:", e)
     return None
+
+
+def obtener_estado_actual():
+    if sio.connected:
+        with estado_lock:
+            if estado_remoto:
+                return dict(estado_remoto)
+    return consultar_estado()
 
 
 def esta_activo(estado):
@@ -229,43 +307,40 @@ def bucle_intermediario(offset, estado_inicial):
     for chat_id, msg_id in pines.items():
         fijar_tg(chat_id, msg_id)
 
-    ultima_consulta = time.monotonic()
-    ultimo_refresco_pin = ultima_consulta
+    ultimo_refresco_pin = time.monotonic()
 
     while True:
         ahora = time.monotonic()
-        if ahora - ultima_consulta >= 1.0:
-            ultima_consulta = ahora
-            estado = consultar_estado()
-            if estado is not None:
-                estado_actual = estado
-                if not esta_activo(estado):
-                    cerrar_canal(mensaje_cierre_por_resultado(estado.get("resultado")), pines)
-                    return offset
+        estado = obtener_estado_actual()
+        if estado is not None:
+            estado_actual = estado
+            if not esta_activo(estado):
+                cerrar_canal(mensaje_cierre_por_resultado(estado.get("resultado")), pines)
+                return offset
 
-                errores_actuales = estado.get("errores", 0)
-                hubo_error = errores_actuales > errores_previos
-                if hubo_error:
-                    errores_previos = errores_actuales
-                    descuento_s = estado.get("ultimoDescuentoSeg", 0)
-                    enviar_tg(
-                        ID_ARTIFICIERO,
-                        f"<b>⚠️ Corte incorrecto ({errores_actuales}):</b> -{descuento_s}s."
-                    )
+            errores_actuales = estado.get("errores", 0)
+            hubo_error = errores_actuales > errores_previos
+            if hubo_error:
+                errores_previos = errores_actuales
+                descuento_s = estado.get("ultimoDescuentoSeg", 0)
+                enviar_tg(
+                    ID_ARTIFICIERO,
+                    f"<b>⚠️ Corte incorrecto ({errores_actuales}):</b> -{descuento_s}s."
+                )
 
-                tiempo_restante = int(estado.get("tiempoRestanteSeg", 0))
-                if not alerta_30s_enviada and 0 < tiempo_restante <= 30:
-                    alerta_30s_enviada = True
-                    enviar_tg(ID_ARTIFICIERO, "⏰ <b>¡Quedan 30 segundos o menos!</b>")
-                    enviar_tg(ID_EXPERTO, "⏰ <b>¡Quedan 30 segundos o menos!</b>")
+            tiempo_restante = int(estado.get("tiempoRestanteSeg", 0))
+            if not alerta_30s_enviada and 0 < tiempo_restante <= 30:
+                alerta_30s_enviada = True
+                enviar_tg(ID_ARTIFICIERO, "⏰ <b>¡Quedan 30 segundos o menos!</b>")
+                enviar_tg(ID_EXPERTO, "⏰ <b>¡Quedan 30 segundos o menos!</b>")
 
-                if hubo_error or (ahora - ultimo_refresco_pin >= 5.0):
-                    nuevo_texto_pin = formatear_estado_hud(estado)
-                    if nuevo_texto_pin != texto_pin:
-                        texto_pin = nuevo_texto_pin
-                        ultimo_refresco_pin = ahora
-                        for chat_id, msg_id in pines.items():
-                            editar_tg(chat_id, msg_id, texto_pin)
+            if hubo_error or (ahora - ultimo_refresco_pin >= 5.0):
+                nuevo_texto_pin = formatear_estado_hud(estado)
+                if nuevo_texto_pin != texto_pin:
+                    texto_pin = nuevo_texto_pin
+                    ultimo_refresco_pin = ahora
+                    for chat_id, msg_id in pines.items():
+                        editar_tg(chat_id, msg_id, texto_pin)
 
         for update in obtener_updates(offset):
             offset = update["update_id"] + 1
@@ -293,22 +368,28 @@ def bucle_intermediario(offset, estado_inicial):
 
 
 def esperar_estado_inicio():
-    print(f"Esperando partida activa en {SERVIDOR_URL}...")
+    print(f"Esperando partida activa vía Socket.IO en {SERVER_BASE}...")
     while True:
-        estado = consultar_estado()
+        conectar_socket()
+        estado = obtener_estado_actual()
         if esta_activo(estado):
             print("Partida activa detectada! Esperando cierre de Android para iniciar puente...")
             time.sleep(1)
             return estado
-        time.sleep(1)
+        evento_estado.wait(timeout=1.0)
+        evento_estado.clear()
 
 
 if __name__ == "__main__":
     try:
         registrar_comandos()
+        conectar_socket()
         while True:
             estado_actual = esperar_estado_inicio()
             offset_actual = limpiar_cola_updates()
             bucle_intermediario(offset_actual, estado_actual)
     except KeyboardInterrupt:
         print("\nPuente de Telegram detenido.")
+    finally:
+        if sio.connected:
+            sio.disconnect()

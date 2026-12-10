@@ -28,7 +28,7 @@ public class MyService extends IntentService {
 
     private ConectarMiBluetooth bt_connect = null;
     private ComunicarConBluetooth bt_comm = null;
-    private String serverIp = "172.16.184.225";
+    private String serverIp = "192.168.137.83";
 
     // Aby 8990981558:AAExkbtqg1JilrYUHVmO-oMA7R3373kQ7Bk 8338452778
     // Isabel 8178912720:AAGbjJ7dC-GM72qG8FVP27D8NlPL8J4GxYo 8988285896
@@ -55,7 +55,7 @@ public class MyService extends IntentService {
                 this.send("Conectado por Bluetooth a " + devName + ". A la espera del comando Iniciar...");
             } else {
                 bt_comm = null;
-                this.send("ALERTA: No se pudo conectar por Bluetooth con " + devName + ". Verifique que estÃ© encendido y emparejado.");
+                this.send("ALERTA: No se pudo conectar por Bluetooth con " + devName + ". Verifique que esta encendido y emparejado.");
             }
         } else {
             this.send("ALERTA: No se recibio ningun dispositivo Bluetooth.");
