@@ -1,20 +1,18 @@
 import { useState, useEffect } from 'react';
 
-const DURACION_INICIAL_SEGUNDOS = 60;
+const DURACION_INICIAL_SEGUNDOS = 300;
 
-// Cronómetro sincronizado con el servidor (con respaldo local para modo simulación)
+// Cronómetro sincronizado con el servidor (con respaldo local)
 export default function Cronometro({
   tiempoServidor = null,
   tiempoInicial = DURACION_INICIAL_SEGUNDOS,
   errores = 0,
-  maxErrores = 3,
   penalizacion = null,
   resultadoJuego = null,
-  modoSimulacion = false,
 }) {
   const [segundosLocales, setSegundosLocales] = useState(DURACION_INICIAL_SEGUNDOS);
 
-  const usarServidor = !modoSimulacion && typeof tiempoServidor === 'number';
+  const usarServidor = typeof tiempoServidor === 'number';
 
   useEffect(() => {
     if (usarServidor) {
@@ -62,7 +60,7 @@ export default function Cronometro({
         </span>
       </div>
 
-      <h2>⏱️ Tiempo restante</h2>
+      <h2>Tiempo restante</h2>
       <p className="tiempo" aria-live="polite">
         {minutos}:{segs}
       </p>
@@ -72,17 +70,17 @@ export default function Cronometro({
         <div className="cronometro-progreso" style={{ width: `${porcentaje}%` }} />
       </div>
 
-      {!modoSimulacion && (
+      {errores > 0 && (
         <div className="cronometro-meta">
           <span className="cronometro-errores">
-            Errores: <strong>{errores}</strong> / {maxErrores}
+            Desconexiones erróneas: <strong>{errores}</strong>
           </span>
         </div>
       )}
 
       {penalizacion && (
         <div className="penalizacion-banner" role="alert">
-          ⚠️ Cable equivocado (posición {penalizacion.posicion}):{' '}
+          Cable equivocado (posición {penalizacion.posicion}):{' '}
           <strong>-{penalizacion.descuentoSeg} s</strong>
         </div>
       )}
@@ -97,12 +95,8 @@ export default function Cronometro({
           role="status"
         >
           {resultadoJuego.resultado === 'victoria'
-            ? '🎉 ¡Desarme correcto! Partida ganada.'
-            : `💥 Derrota (${
-                resultadoJuego.motivo === 'acumulacion_fallos'
-                  ? '3 cables equivocados'
-                  : 'tiempo agotado'
-              }).`}
+            ? '¡Desarme correcto! Partida ganada.'
+            : 'Derrota: se agotó el tiempo.'}
         </div>
       )}
     </div>
