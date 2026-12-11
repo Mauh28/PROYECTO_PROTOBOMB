@@ -473,9 +473,6 @@ void setup() {
   imprimirFilaTabla();
 
   xTaskCreatePinnedToCore(tareaSocket, "TareaSocket", 8192, NULL, 1, NULL, 0);
-
-  //playDeltaruneExplosion(SPEAKER_PIN);
-  //playVictoryChime(SPEAKER_PIN);
 }
 
 void loop() {
