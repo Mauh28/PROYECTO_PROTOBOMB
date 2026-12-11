@@ -4,7 +4,7 @@ Firmware para ESP32 encargado de verificar la continuidad de 5 cables, responder
 
 ## 1. Entorno probado
 - **Sistema Operativo:** Windows 11 (`Windows NT 10.0.26300.0`)
-- **IDE / Editor:** Arduino IDE *(confirmar versión exacta, ej. `2.3.x`)*
+- **IDE / Editor:** Arduino IDE 2.3.10
 - **Plataforma / Placa:** ESP32 (`ESP32-D0WD-V3 rev 3.1`, DevKit 38 pines)
 
 ## 2. Requisitos previos (SDKs, placas y drivers)
@@ -19,7 +19,7 @@ Firmware para ESP32 encargado de verificar la continuidad de 5 cables, responder
 ## 3. Dependencias y librerías
 Instalar desde el **Gestor de Bibliotecas** (*Library Manager*) de Arduino IDE:
 - **`WebSockets`** por **Markus Sattler** *(provee `WebSocketsClient.h` y `SocketIOclient.h` para Socket.IO v4 / `EIO=4`; confirmar versión exacta instalada)*.
-- **`ArduinoJson`** por **Benoit Blanchon** (`v7.x`) *(para serializar y deserializar los eventos JSON de Socket.IO; confirmar versión exacta instalada)*.
+- **`ArduinoJson`** por **Benoit Blanchon** (`v7.4.3`) *(para serializar y deserializar los eventos JSON de Socket.IO; confirmar versión exacta instalada)*.
 
 **Incluidas automáticamente con el core `esp32` (no se instalan aparte):**
 - `Arduino.h`, `WiFi.h`, `WiFiMulti.h`, `HardwareSerial.h` y FreeRTOS (`QueueHandle_t`, `xQueueCreate`, `xQueueSend`, `xQueuePeek`, `xQueueReceive`, `xTaskCreatePinnedToCore`).
