@@ -112,7 +112,7 @@ Los archivos del repositorio usan valores de marcador (`TU_*_AQUI` o `0`) con co
 ---
 
 ## 6. Hardware o dispositivos externos
-- **Emparejamiento Bluetooth:** El teléfono Android debe estar emparejado previamente con el módulo Bluetooth conectado al ESP32 desde *Ajustes → Bluetooth*.
+- **Emparejamiento Bluetooth:** El teléfono Android debe estar emparejado previamente con el módulo Bluetooth conectado al ESP32 desde *Ajustes → Bluetooth* (la contraseña / PIN de emparejamiento por defecto es `1234`).
 - **Protocolo serie Bluetooth (Android ↔ ESP32):**
   - UART2 en ESP32 a `9600` baudios (RX GPIO 16, TX GPIO 17).
   - Android envía `INICIAR\n` y espera hasta `5000 ms` la respuesta `TRUE\n` o `FALSE\n`.
