@@ -53,8 +53,9 @@ En la parte superior de `BombaARD_POST_BTv1/BombaARD_POST_BTv1.ino`, ajustar seg
 - **Buzzer:** `GPIO 13` → resistencia → base de transistor NPN (buzzer alimentado desde `VIN 5V` y `GND`).
   - Sonido ascendente tipo campana en victoria (`resultado_juego: "victoria"`) y sonido de explosión en derrota (`resultado_juego: "derrota"`).
 - **LED:** el circuito no lleva ningún LED externo; solo se usa el LED integrado del ESP32 (`GPIO 2`). Al recibir `corte_fallido` parpadea 3 veces (1 s encendido y 1 s apagado) como aviso de corte incorrecto, y se detiene si llega victoria o derrota. El buzzer no suena en un corte incorrecto: solo suena al ganar o perder.
-- **Módulo Bluetooth externo (UART2 a `9600` baudios, `SERIAL_8N1`):**
+- **Módulo Bluetooth externo `HC-05` (UART2 a `9600` baudios, `SERIAL_8N1`):**
   - `GPIO 16` (RX2 ESP32) → `TX` del módulo Bluetooth.
   - `GPIO 17` (TX2 ESP32) → `RX` del módulo Bluetooth.
   - `GND` compartido con el ESP32.
   - Comando recibido: `INICIAR\n` → responde `TRUE\n` si los 5 cables están conectados o `FALSE\n` en caso contrario.
+  - **Emparejamiento:** para que la comunicación funcione, el `HC-05` debe estar emparejado previamente con el dispositivo Android que tiene instalada la app del módulo Android (`MOD A`). Sin ese emparejamiento, la app no puede enviar `INICIAR` ni recibir la respuesta `TRUE`/`FALSE`. El emparejamiento se hace una sola vez desde los ajustes de Bluetooth del dispositivo, antes de abrir la app.
