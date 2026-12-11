@@ -41,15 +41,19 @@ Cable cables[] = {
 const int NUM_CABLES = sizeof(cables) / sizeof(cables[0]);
 
 // Configuracion de red, servidor y Socket.IO (v4 / EIO=4)
-const char* SERVER_HOST = "172.16.184.225";
+const char* SERVER_HOST = "172.16.89.48";
 const uint16_t SERVER_PORT = 3010;
 const char* SOCKET_PATH = "/socket.io/?modulo=arduino&EIO=4";
 const char* EVENTO_CORTE = "cable_desconectado";
 
-const char* WIFI_SSID = "Acer Felipe";
-const char* WIFI_PASS = "felipe2005";
+//const char* WIFI_SSID = "Acer Felipe";
+//const char* WIFI_PASS = "felipe2005";
 //const char* WIFI_SSID = "UAS/DOCENTES";
 //const char* WIFI_PASS = "print('estas_reprobado')";
+//const char* WIFI_SSID = "JORGE_HERRERA_H";
+//const char* WIFI_PASS = "12345678";
+const char* WIFI_SSID = "TECNM/CEN INF";
+const char* WIFI_PASS = "";
 WiFiMulti wifiMulti;
 SocketIOclient socketIO;
 QueueHandle_t colaEventos;
@@ -272,42 +276,43 @@ void playVictoryChime(int pin) {
   }
 }
 
-void playShockwaveExplosion(int pin) {
+void playDeltaruneExplosion(int pin) {
   randomSeed(esp_random());
 
-  // 1. Golpe seco inicial ("boom" rápido de alta energía percibida)
-  for (int freq = 1900; freq >= 550; freq -= 140) {
+  // 1. Impacto inicial: barrido descendente rapido para marcar el golpe
+  for (int freq = 3100; freq >= 1350; freq -= 220) {
     tone(pin, freq);
-    delayMicroseconds(1800);  // Barrido ultra rápido para golpe seco
+    delay(7);
   }
   noTone(pin);
-  delay(8);
+  delay(6);
 
-  // 2. Ráfaga densa de detonación (frecuencias mezcladas sin pausas largas)
-  for (int i = 0; i < 40; i++) {
-    int f = random(260, 1350);
+  // 2. Cuerpo de la explosion: caida progresiva del tono base con textura chiptune
+  const int pasos = 38;
+  for (int i = 0; i < pasos; i++) {
+    int baseFreq = map(i, 0, pasos - 1, 2450, 1250);
+    int jitter = random(-260, 260);
+    int f = constrain(baseFreq + jitter, 1150, 3200);
+    int dur = random(11, 22);
+
     tone(pin, f);
+    delay(dur);
+
+    // Corte rapido para dar grano/ruido sin perder toda la energia del buzzer
+    noTone(pin);
     delay(random(2, 6));
   }
 
-  // 3. Onda de choque / eco decreciente (rebotes cada vez más separados y suaves)
-  int echoDelay = 12;
-  for (int echo = 0; echo < 6; echo++) {
+  // 3. Cola decreciente: rebotes cortos cada vez mas espaciados
+  for (int i = 0; i < 7; i++) {
+    delay(12 + i * 7);
+    int baseCola = map(i, 0, 6, 1750, 1180);
+    int f = constrain(baseCola + random(-180, 180), 1100, 2400);
+    int dur = max(8, 18 - i * 2);
+
+    tone(pin, f);
+    delay(dur);
     noTone(pin);
-    delay(echoDelay);
-
-    int echoFreq = random(220, 780) - (echo * 25);
-    if (echoFreq < 120) echoFreq = 120;
-
-    int pulseDuration = 18 - (echo * 2);
-    if (pulseDuration < 6) pulseDuration = 6;
-
-    for (int t = 0; t < pulseDuration; t++) {
-      tone(pin, echoFreq + random(-60, 60));
-      delay(2);
-    }
-
-    echoDelay += 14;
   }
 
   noTone(pin);
@@ -474,8 +479,9 @@ void setup() {
 
   xTaskCreatePinnedToCore(tareaSocket, "TareaSocket", 8192, NULL, 1, NULL, 0);
 
-  // Prueba del buzzer al iniciar
-  //playShockwaveExplosion(SPEAKER_PIN);
+  // Prueba del buzzer al iniciar (quitar cuando termines las pruebas)
+  //playDeltaruneExplosion(SPEAKER_PIN);
+  //playVictoryChime(SPEAKER_PIN);
 }
 
 void loop() {
@@ -488,7 +494,7 @@ void loop() {
       playVictoryChime(SPEAKER_PIN);
     } else if (fb == FEEDBACK_DERROTA) {
       detenerLedError();
-      playShockwaveExplosion(SPEAKER_PIN);
+      playDeltaruneExplosion(SPEAKER_PIN);
     }
   }
   actualizarLedError();
