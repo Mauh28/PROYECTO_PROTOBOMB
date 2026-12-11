@@ -1,6 +1,6 @@
 # MOD C — Arduino, ESP32 y Hardware
 
-Firmware para ESP32 encargado de verificar la continuidad de 5 cables, responder a la app Android por Bluetooth (`INICIAR`), reportar desconexiones en tiempo real al servidor Node.js (`MOD E`) mediante Socket.IO v4 y emitir avisos sonoros con un único buzzer (corte incorrecto y final de partida).
+Firmware para ESP32 encargado de verificar la continuidad de 5 cables, responder a la app Android por Bluetooth (`INICIAR`), reportar desconexiones en tiempo real al servidor Node.js (`MOD E`) mediante Socket.IO v4 y avisar un corte incorrecto con el LED integrado del ESP32 y el final de partida (victoria o derrota) con un único buzzer.
 
 ## 1. Entorno probado
 - **Sistema Operativo:** Windows 11 (`Windows NT 10.0.26300.0`)
@@ -44,6 +44,7 @@ En la parte superior de `BombaARD_POST_BTv1/BombaARD_POST_BTv1.ino`, ajustar seg
 7. Abrir el **Monitor Serial** a **`115200` baudios**:
    - Al iniciar mostrará la tabla de estado de los 5 cables (`C1`–`C5` y `TODOS`).
    - Cuando el servidor `MOD E` esté corriendo, mostrará `[SocketIO] Conectado a: ...` y `[SocketIO] Registrado en sala: arduino`.
+   - Si el servidor no responde y `DEBUG_RED` está en `1`, mostrará mensajes `[Diag]` con el resultado de la prueba TCP/HTTP y la repetirá cada 10 s mientras no haya conexión.
 
 ## 6. Hardware y conexiones
 - **5 cables del circuito (`INPUT_PULLUP`, conectados a `GND`):**
@@ -51,7 +52,7 @@ En la parte superior de `BombaARD_POST_BTv1/BombaARD_POST_BTv1.ino`, ajustar seg
   - Lógica: `LOW` = conectado (`true`), `HIGH` = desconectado (`false`).
 - **Buzzer:** `GPIO 13` → resistencia → base de transistor NPN (buzzer alimentado desde `VIN 5V` y `GND`).
   - Sonido ascendente tipo campana en victoria (`resultado_juego: "victoria"`) y sonido de explosión en derrota (`resultado_juego: "derrota"`).
-- **Sin LEDs:** el montaje no lleva ningún LED, tampoco RGB. El aviso de un corte incorrecto debe ser sonoro, con el mismo buzzer. El firmware actual todavía parpadea el LED integrado de la placa al recibir `corte_fallido`; ese parpadeo no forma parte del juego y debe sustituirse por un aviso corto del buzzer.
+- **LED:** el circuito no lleva ningún LED externo; solo se usa el LED integrado del ESP32 (`GPIO 2`). Al recibir `corte_fallido` parpadea 3 veces (1 s encendido y 1 s apagado) como aviso de corte incorrecto, y se detiene si llega victoria o derrota. El buzzer no suena en un corte incorrecto: solo suena al ganar o perder.
 - **Módulo Bluetooth externo (UART2 a `9600` baudios, `SERIAL_8N1`):**
   - `GPIO 16` (RX2 ESP32) → `TX` del módulo Bluetooth.
   - `GPIO 17` (TX2 ESP32) → `RX` del módulo Bluetooth.

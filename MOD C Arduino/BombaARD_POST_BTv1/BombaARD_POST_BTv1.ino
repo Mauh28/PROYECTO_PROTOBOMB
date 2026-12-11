@@ -63,6 +63,9 @@ bool socketConectado = false;
 bool desconexionReportada = false;
 bool wifiConectado = false;
 
+// Poner en 0 para silenciar los mensajes [Diag] de prueba TCP/HTTP hacia el servidor
+#define DEBUG_RED 1
+
 // Bandera de estado: solo permite sonar resultado si se observo una partida activa en esta sesion
 bool puedeSonarResultado = false;
 
@@ -79,6 +82,18 @@ bool todosConectados() {
     }
   }
   return true;
+}
+
+void marcarSocketCaido() {
+  socketConectado = false;
+  puedeSonarResultado = false;
+}
+
+void reportarDesconexion() {
+  if (!desconexionReportada) {
+    Serial.println("[SocketIO] Desconectado");
+    desconexionReportada = true;
+  }
 }
 
 void encolarFeedback(FeedbackTipo tipo) {
@@ -164,8 +179,7 @@ void manejarEventoServidor(const uint8_t* payload, size_t length) {
 
   if (strcmp(eventName, "corte_fallido") == 0) {
     int errores = data["errores"] | 0;
-    int maxErrores = data["maxErrores"] | 3;
-    Serial.printf("[SocketIO] Corte fallido (%d/%d). Activando LED de peligro.\n", errores, maxErrores);
+    Serial.printf("[SocketIO] Corte fallido (errores: %d). Activando LED de peligro.\n", errores);
     encolarFeedback(FEEDBACK_ERROR_LED);
     return;
   }
@@ -205,12 +219,8 @@ void manejarEventoServidor(const uint8_t* payload, size_t length) {
 void socketIOEvent(socketIOmessageType_t type, uint8_t* payload, size_t length) {
   switch (type) {
     case sIOtype_DISCONNECT:
-      socketConectado = false;
-      puedeSonarResultado = false;
-      if (!desconexionReportada) {
-        Serial.println("[SocketIO] Desconectado");
-        desconexionReportada = true;
-      }
+      marcarSocketCaido();
+      reportarDesconexion();
       break;
 
     case sIOtype_CONNECT:
@@ -228,16 +238,12 @@ void socketIOEvent(socketIOmessageType_t type, uint8_t* payload, size_t length) 
       manejarEventoServidor(payload, length);
       break;
 
-    case sIOtype_ACK:
-      Serial.printf("[SocketIO] ACK (%u bytes)\n", (unsigned int)length);
-      break;
-
     case sIOtype_ERROR:
-      socketConectado = false;
-      puedeSonarResultado = false;
+      marcarSocketCaido();
       Serial.printf("[SocketIO] Error (%u bytes)\n", (unsigned int)length);
       break;
 
+    case sIOtype_ACK:
     case sIOtype_BINARY_EVENT:
     case sIOtype_BINARY_ACK:
       break;
@@ -331,6 +337,7 @@ const char* wifiStatusTexto(wl_status_t status) {
 }
 
 void diagnosticarConexionServidor() {
+#if DEBUG_RED
   WiFiClient probe;
   Serial.printf("[Diag] Probando TCP a %s:%u...\n", SERVER_HOST, SERVER_PORT);
 
@@ -359,6 +366,7 @@ void diagnosticarConexionServidor() {
   }
 
   probe.stop();
+#endif
 }
 
 void tareaSocket(void* param) {
@@ -377,12 +385,8 @@ void tareaSocket(void* param) {
         Serial.println("[WiFi] Conexion perdida");
       }
 
-      socketConectado = false;
-      puedeSonarResultado = false;
-      if (!desconexionReportada) {
-        Serial.println("[SocketIO] Desconectado");
-        desconexionReportada = true;
-      }
+      marcarSocketCaido();
+      reportarDesconexion();
 
       if (!wifiIntentoReportado) {
         Serial.printf("[WiFi] Conectando a %s...\n", WIFI_SSID);
@@ -446,13 +450,10 @@ void tareaSocket(void* param) {
 }
 
 void imprimirFilaTabla() {
-  Serial.printf("%-5s | %-5s | %-5s | %-5s | %-5s | %s\n",
-    cables[0].conectado ? "true" : "false",
-    cables[1].conectado ? "true" : "false",
-    cables[2].conectado ? "true" : "false",
-    cables[3].conectado ? "true" : "false",
-    cables[4].conectado ? "true" : "false",
-    todosConectados() ? "true" : "false");
+  for (int i = 0; i < NUM_CABLES; i++) {
+    Serial.printf("%-5s | ", cables[i].conectado ? "true" : "false");
+  }
+  Serial.println(todosConectados() ? "true" : "false");
 }
 
 void setup() {
@@ -479,7 +480,6 @@ void setup() {
 
   xTaskCreatePinnedToCore(tareaSocket, "TareaSocket", 8192, NULL, 1, NULL, 0);
 
-  // Prueba del buzzer al iniciar (quitar cuando termines las pruebas)
   //playDeltaruneExplosion(SPEAKER_PIN);
   //playVictoryChime(SPEAKER_PIN);
 }
