@@ -57,8 +57,9 @@ Los archivos del repositorio usan valores de marcador (`TU_*_AQUI` o `0`) con co
   - En `TelegramProtomb/python_script.py`: reemplazar `SERVER_BASE = "http://TU_IP_SERVIDOR_AQUI:3010"` (debe coincidir exactamente con la IP usada en Android).
 - *Variables / Claves de Telegram y API:*
   - En `MyService.java`, `MiPeticionREST.java` y `python_script.py`: reemplazar `botTel = "TU_BOT_TOKEN_AQUI"` / `TOKEN = "TU_BOT_TOKEN_AQUI"` por el token de `@BotFather`.
-  - En `MyService.java` y `MiPeticionREST.java`: reemplazar `chatId = "TU_CHAT_ID_J1_AQUI"` por el Chat ID de J1.
-  - En `python_script.py`: reemplazar `ID_ARTIFICIERO = 0` (Chat ID numérico de J1, quien envía `INICIAR`) e `ID_EXPERTO = 0` (Chat ID numérico de J2, quien lee el manual).
+  - **2 Chat IDs diferentes (2 cuentas de Telegram distintas):**
+    - En `MyService.java` y `MiPeticionREST.java`: reemplazar `chatId = "TU_CHAT_ID_J1_AQUI"` por el Chat ID de **J1 (Artificiero)**.
+    - En `python_script.py`: reemplazar `ID_ARTIFICIERO = 0` por el Chat ID numérico de **J1** (el mismo de `chatId` en Android) e `ID_EXPERTO = 0` por el Chat ID numérico de **J2 (Experto)**. **Ambos deben ser diferentes** (`ID_ARTIFICIERO != ID_EXPERTO`), provenientes de dos cuentas/dispositivos de Telegram distintos hablando al mismo bot.
   - En `AndroidProtobomb/app/src/main/java/com/example/myapp/background/GeminiNLP.java` (opcional, si se usa clasificación con Gemini): reemplazar `GEMINI_API_KEY = "TU_API_KEY_AQUI"` por tu clave de Google AI Studio. Si se deja como `"TU_API_KEY_AQUI"`, la app omite Gemini y usa coincidencia directa de texto (`INICIAR`).
 
 ### Cómo crear el bot y obtener el `TOKEN` y los `chat_id` de Telegram
