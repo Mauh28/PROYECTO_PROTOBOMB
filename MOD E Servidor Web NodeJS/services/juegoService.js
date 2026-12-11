@@ -1,5 +1,5 @@
 const { EventEmitter } = require('events');
-const Solucion = require('./solucion');
+const SolucionModel = require('../models/solucionModel');
 
 const ESTADO_ESPERADO_INICIO = 1;
 const DURACION_INICIAL_SEG = 60;
@@ -12,15 +12,15 @@ const MOTIVOS_FIN = {
 	TIEMPO_AGOTADO: 'tiempo_agotado'
 };
 
-class EstadoJuegoStore extends EventEmitter {
+class JuegoService extends EventEmitter {
 	constructor(options = {}) {
 		super();
 		this._duracionInicialSeg = options.duracionInicialSeg || DURACION_INICIAL_SEG;
 		this._tickMs = options.tickMs || 1000;
-		this._obtenerSolucion = options.obtenerSolucion || ((partidaId) => Solucion.obtenerSolucionParaPartida(partidaId));
-		this._obtenerArmadoListo = options.obtenerArmadoListo || (() => Solucion.obtenerArmadoListoAsync());
-		this._actualizarEstadoBD = options.actualizarEstadoBD || ((id, estado, extras) => Solucion.actualizarEstadoPartida(id, estado, extras));
-		this._cancelarActivasBD = options.cancelarActivasBD || (() => Solucion.cancelarPartidasActivasAsync());
+		this._obtenerSolucion = options.obtenerSolucion || ((partidaId) => SolucionModel.obtenerSolucionParaPartida(partidaId));
+		this._obtenerArmadoListo = options.obtenerArmadoListo || (() => SolucionModel.obtenerArmadoListo());
+		this._actualizarEstadoBD = options.actualizarEstadoBD || ((id, estado, extras) => SolucionModel.actualizarEstadoPartida(id, estado, extras));
+		this._cancelarActivasBD = options.cancelarActivasBD || (() => SolucionModel.cancelarPartidasActivas());
 		this._timer = null;
 		this._colaCortes = Promise.resolve();
 		this._activacionPendiente = null;
@@ -57,7 +57,7 @@ class EstadoJuegoStore extends EventEmitter {
 			return;
 		}
 		Promise.resolve(this._actualizarEstadoBD(id, estado, extras)).catch((err) => {
-			console.warn(`[estadoJuego] No se pudo actualizar estado=${estado} en BD para partida ${id}:`, err.message);
+			console.warn(`[juegoService] No se pudo actualizar estado=${estado} en BD para partida ${id}:`, err.message);
 		});
 	}
 
@@ -73,7 +73,7 @@ class EstadoJuegoStore extends EventEmitter {
 			}
 			return armadoListo;
 		} catch (err) {
-			console.warn('[estadoJuego] No se pudo inicializar estado desde BD:', err.message);
+			console.warn('[juegoService] No se pudo inicializar estado desde BD:', err.message);
 			return null;
 		}
 	}
@@ -87,7 +87,7 @@ class EstadoJuegoStore extends EventEmitter {
 			if (!fila || !this.estaActivo()) {
 				return null;
 			}
-			const ordenColores = Solucion.parsearOrdenColores(fila.orden_colores) ?? this._estado.ordenColores;
+			const ordenColores = SolucionModel.parsearOrdenColores(fila.orden_colores) ?? this._estado.ordenColores;
 			this._estado.partidaId = fila.id;
 			this._estado.imagenId = fila.id;
 			this._estado.ordenColores = ordenColores;
@@ -101,7 +101,7 @@ class EstadoJuegoStore extends EventEmitter {
 			this.emit('estado_cambiado', this.getEstado());
 			return fila;
 		} catch (err) {
-			console.warn('[estadoJuego] No se pudo resolver partida pendiente en BD:', err.message);
+			console.warn('[juegoService] No se pudo resolver partida pendiente en BD:', err.message);
 			return null;
 		}
 	}
@@ -137,9 +137,6 @@ class EstadoJuegoStore extends EventEmitter {
 		return Boolean(this._estado.juegoIniciado && this._estado.resultado === null);
 	}
 
-	/**
-	 * Suscribe un listener interno cada vez que cambia el estado del juego.
-	 */
 	onCambio(listener) {
 		this.on('estado_cambiado', listener);
 		return () => this.off('estado_cambiado', listener);
@@ -246,9 +243,6 @@ class EstadoJuegoStore extends EventEmitter {
 		return this.getEstado();
 	}
 
-	/**
-	 * Modifica el estado interno, evalua el valor esperado y dispara aviso automatico.
-	 */
 	actualizarEstado(valorCrudo, metadata = {}) {
 		const origen = metadata.origen || 'android';
 		const valorRecibido = Number(valorCrudo);
@@ -424,9 +418,6 @@ class EstadoJuegoStore extends EventEmitter {
 		return snapshot;
 	}
 
-	/**
-	 * Encola y procesa secuencialmente cada desconexion de cable enviada desde MOD C.
-	 */
 	procesarDesconexionCable({ posicion, partidaId } = {}) {
 		const posNum = Number(posicion);
 		if (!Number.isInteger(posNum) || posNum < 1 || posNum > 5) {
@@ -484,7 +475,6 @@ class EstadoJuegoStore extends EventEmitter {
 				};
 			}
 
-			// Revalidar despues de la consulta asincrona por si el temporizador vencio mientras tanto
 			if (!this.estaActivo()) {
 				return {
 					ok: false,
@@ -503,10 +493,7 @@ class EstadoJuegoStore extends EventEmitter {
 				const fin = this._finalizarJuego('victoria', MOTIVOS_FIN.DESARME_CORRECTO, {
 					posicion: posNum
 				});
-				return {
-					ok: true,
-					...fin
-				};
+				return { ok: true, ...fin };
 			}
 
 			const nuevoError = this._estado.errores + 1;
@@ -520,16 +507,12 @@ class EstadoJuegoStore extends EventEmitter {
 			this._estado.venceEnMs = Date.now() + nuevoTiempoRestante * 1000;
 			this._estado.actualizadoEn = new Date().toISOString();
 
-			// Si llega a 3 errores, priorizar acumulacion_fallos aunque 10+20+30 tambien agote 60s
 			if (nuevoError >= MAX_ERRORES) {
 				const fin = this._finalizarJuego('derrota', MOTIVOS_FIN.ACUMULACION_FALLOS, {
 					posicion: posNum,
 					descuentoSeg
 				});
-				return {
-					ok: true,
-					...fin
-				};
+				return { ok: true, ...fin };
 			}
 
 			if (nuevoTiempoRestante <= 0) {
@@ -537,10 +520,7 @@ class EstadoJuegoStore extends EventEmitter {
 					posicion: posNum,
 					descuentoSeg
 				});
-				return {
-					ok: true,
-					...fin
-				};
+				return { ok: true, ...fin };
 			}
 
 			const payloadPenalizacion = {
@@ -562,10 +542,7 @@ class EstadoJuegoStore extends EventEmitter {
 			this.emit('tiempo_actualizado', this.getTiempoSnapshot());
 			this.emit('estado_cambiado', this.getEstado());
 
-			return {
-				ok: true,
-				...payloadPenalizacion
-			};
+			return { ok: true, ...payloadPenalizacion };
 		};
 
 		const ejecucion = this._colaCortes.then(tarea, tarea);
@@ -574,8 +551,9 @@ class EstadoJuegoStore extends EventEmitter {
 	}
 }
 
-const instancia = new EstadoJuegoStore();
-instancia.EstadoJuegoStore = EstadoJuegoStore;
+const instancia = new JuegoService();
+instancia.JuegoService = JuegoService;
+instancia.EstadoJuegoStore = JuegoService;
 instancia.DURACION_INICIAL_SEG = DURACION_INICIAL_SEG;
 instancia.MAX_ERRORES = MAX_ERRORES;
 instancia.PENALIZACIONES_SEG = PENALIZACIONES_SEG;

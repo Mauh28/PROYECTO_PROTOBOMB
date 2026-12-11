@@ -1,6 +1,7 @@
-const Metrics = require('../models/metrics');
-const Solucion = require('../models/solucion');
-const Reglas = require('../models/reglas');
+const SolucionModel = require('../models/solucionModel');
+const ReglasModel = require('../models/reglasModel');
+const { registrarArduinoHandlers } = require('./arduinoHandlers');
+const { registrarPythonHandlers } = require('./pythonHandlers');
 
 function normalizarModulo(valor) {
 	if (typeof valor !== 'string') {
@@ -34,11 +35,11 @@ function construirPayloadResultado(estado) {
 }
 
 /**
- * Configura salas ('arduino', 'python' y 'hud'), eventos de MOD B/C y difusion al HUD.
+ * Configura salas ('arduino', 'python' y 'hud'), reconexion y difusion de eventos del juego.
  */
-function configurarJuegoSocket(io, estadoJuego, deps = {}) {
-	const solucionRepo = deps.solucionModel || Solucion;
-	const reglasRepo = deps.reglasModel || Reglas;
+function configurarJuegoSocket(io, juegoService, deps = {}) {
+	const solucionRepo = deps.solucionModel || SolucionModel;
+	const reglasRepo = deps.reglasModel || ReglasModel;
 
 	const onEstadoCambiado = (nuevoEstado) => {
 		io.to('hud').to('arduino').emit('estado_actualizado', nuevoEstado);
@@ -61,11 +62,11 @@ function configurarJuegoSocket(io, estadoJuego, deps = {}) {
 		io.to('python').emit('partida_iniciada', payload);
 	};
 
-	estadoJuego.on('estado_cambiado', onEstadoCambiado);
-	estadoJuego.on('tiempo_actualizado', onTiempoActualizado);
-	estadoJuego.on('penalizacion_aplicada', onPenalizacionAplicada);
-	estadoJuego.on('juego_finalizado', onJuegoFinalizado);
-	estadoJuego.on('partida_iniciada', onPartidaIniciada);
+	juegoService.on('estado_cambiado', onEstadoCambiado);
+	juegoService.on('tiempo_actualizado', onTiempoActualizado);
+	juegoService.on('penalizacion_aplicada', onPenalizacionAplicada);
+	juegoService.on('juego_finalizado', onJuegoFinalizado);
+	juegoService.on('partida_iniciada', onPartidaIniciada);
 
 	const asignarSala = (socket, moduloCrudo) => {
 		const sala = normalizarModulo(moduloCrudo) || 'hud';
@@ -76,7 +77,7 @@ function configurarJuegoSocket(io, estadoJuego, deps = {}) {
 		socket.data.modulo = sala;
 
 		if (sala === 'arduino') {
-			estadoJuego.actualizarArduino(true);
+			juegoService.actualizarArduino(true);
 		}
 		return sala;
 	};
@@ -89,14 +90,13 @@ function configurarJuegoSocket(io, estadoJuego, deps = {}) {
 		console.log(`Cliente ${socket.id} unido a sala: ${salaInicial}`);
 
 		// Sincronizacion inmediata al conectar o reconectar
-		const estadoActual = estadoJuego.getEstado();
+		const estadoActual = juegoService.getEstado();
 		socket.emit('estado_actualizado', estadoActual);
-		socket.emit('tiempo_actualizado', estadoJuego.getTiempoSnapshot());
+		socket.emit('tiempo_actualizado', juegoService.getTiempoSnapshot());
 		if (estadoActual.resultado !== null) {
 			socket.emit('resultado_juego', construirPayloadResultado(estadoActual));
 		}
 
-		// Permite identificarse despues de conectar (ej. arduino / python / hud)
 		socket.on('registrar_cliente', (payload, ack) => {
 			const moduloSolicitado = typeof payload === 'string' ? payload : payload?.modulo;
 			const sala = asignarSala(socket, moduloSolicitado);
@@ -107,140 +107,26 @@ function configurarJuegoSocket(io, estadoJuego, deps = {}) {
 			}
 		});
 
-		// MOD B publica o actualiza el JSON de reglas al arrancar
-		socket.on('publicar_reglas', async (payload, ack) => {
-			try {
-				const guardado = await reglasRepo.guardarReglasAsync(payload);
-				const respuesta = { ok: true, version: guardado.version };
-				socket.emit('reglas_publicadas', respuesta);
-				if (typeof ack === 'function') {
-					ack(respuesta);
-				}
-			} catch (err) {
-				const errorCode = err.code === 'REGLAS_INVALIDAS' ? 'reglas_invalidas' : 'error_base_datos';
-				const respuesta = { ok: false, error: errorCode, msg: err.message };
-				socket.emit('error_reglas', respuesta);
-				if (typeof ack === 'function') {
-					ack(respuesta);
-				}
-			}
-		});
-
-		// MOD B consulta si ya existe un armado en estado 'lista'
-		socket.on('consultar_armado_listo', async (payloadOrAck, maybeAck) => {
-			const ack = typeof payloadOrAck === 'function' ? payloadOrAck : maybeAck;
-			try {
-				const armado = await solucionRepo.obtenerArmadoListoAsync();
-				const respuesta = {
-					ok: true,
-					hay_armado_listo: Boolean(armado),
-					partida_id: armado ? armado.id : null,
-					orden_colores: armado ? armado.orden_colores : null,
-					reglas_version: armado ? armado.reglas_version : null
-				};
-				socket.emit('estado_armado_listo', respuesta);
-				if (typeof ack === 'function') {
-					ack(respuesta);
-				}
-			} catch (err) {
-				const respuesta = { ok: false, error: 'error_base_datos', msg: err.message };
-				socket.emit('error_armado', respuesta);
-				if (typeof ack === 'function') {
-					ack(respuesta);
-				}
-			}
-		});
-
-		// MOD B envia un nuevo armado (imagen PNG + orden_colores + posicion_solucion)
-		socket.on('enviar_armado', async (payload, ack) => {
-			const validacion = solucionRepo.validarArmadoPayload(payload);
-			if (!validacion.ok) {
-				const respuesta = { ok: false, error: validacion.error };
-				socket.emit('error_armado', respuesta);
-				if (typeof ack === 'function') {
-					ack(respuesta);
-				}
-				return;
-			}
-
-			try {
-				const result = await solucionRepo.crearSolucionAsync(validacion.datos);
-				estadoJuego.registrarPartidaLista(result.insertId, validacion.datos.ordenColores);
-				const respuesta = {
-					ok: true,
-					partida_id: result.insertId,
-					orden_colores: validacion.datos.ordenColores
-				};
-				socket.emit('armado_guardado', respuesta);
-				if (typeof ack === 'function') {
-					ack(respuesta);
-				}
-			} catch (err) {
-				const errorCode = err.code === 'ARMADO_EXISTENTE' ? 'armado_existente' : 'error_base_datos';
-				const respuesta = {
-					ok: false,
-					error: errorCode,
-					partida_id: err.partidaId ?? null,
-					msg: err.message
-				};
-				socket.emit('error_armado', respuesta);
-				if (typeof ack === 'function') {
-					ack(respuesta);
-				}
-			}
-		});
-
-		// Evento desde MOD C cuando se desconecta un cable (posicion 1 a 5)
-		socket.on('cable_desconectado', async (payload, ack) => {
-			const datos = typeof payload === 'number' || typeof payload === 'string'
-				? { posicion: payload }
-				: (payload || {});
-
-			const resultado = await estadoJuego.procesarDesconexionCable({
-				posicion: datos.posicion,
-				partidaId: datos.partida_id ?? datos.partidaId
-			});
-
-			if (!resultado.ok) {
-				socket.emit('error_corte', {
-					error: resultado.error,
-					msg: resultado.msg
-				});
-			}
-
-			if (typeof ack === 'function') {
-				ack(resultado);
-			}
-		});
-
-		// Soporte heredado para cliente Python (ClientProject.py)
-		socket.on('metricas_calculadas', (paquete) => {
-			Metrics.saveResult(paquete, (err, result) => {
-				if (err) {
-					console.error('Error guardando metricas desde Python:', err.message);
-					return;
-				}
-				io.emit('nuevas_metricas', { id: result.insertId, result: paquete?.result });
-			});
-		});
+		registrarPythonHandlers(socket, juegoService, { solucionRepo, reglasRepo });
+		registrarArduinoHandlers(socket, juegoService);
 
 		socket.on('disconnect', () => {
 			console.log('Cliente Socket.IO desconectado:', socket.id);
 			if (socket.data?.modulo === 'arduino') {
 				const salaArduino = io.sockets.adapter.rooms.get('arduino');
 				if (!salaArduino || salaArduino.size === 0) {
-					estadoJuego.actualizarArduino(false);
+					juegoService.actualizarArduino(false);
 				}
 			}
 		});
 	});
 
 	return () => {
-		estadoJuego.off('estado_cambiado', onEstadoCambiado);
-		estadoJuego.off('tiempo_actualizado', onTiempoActualizado);
-		estadoJuego.off('penalizacion_aplicada', onPenalizacionAplicada);
-		estadoJuego.off('juego_finalizado', onJuegoFinalizado);
-		estadoJuego.off('partida_iniciada', onPartidaIniciada);
+		juegoService.off('estado_cambiado', onEstadoCambiado);
+		juegoService.off('tiempo_actualizado', onTiempoActualizado);
+		juegoService.off('penalizacion_aplicada', onPenalizacionAplicada);
+		juegoService.off('juego_finalizado', onJuegoFinalizado);
+		juegoService.off('partida_iniciada', onPartidaIniciada);
 	};
 }
 

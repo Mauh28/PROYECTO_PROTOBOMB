@@ -1,7 +1,8 @@
 module.exports = [
-    {
-        rules: {
-            // Add rules here.
-        }
-    }
+	{
+		ignores: ['node_modules/**'],
+		rules: {
+			// Add rules here.
+		}
+	}
 ];
