@@ -41,19 +41,13 @@ Cable cables[] = {
 const int NUM_CABLES = sizeof(cables) / sizeof(cables[0]);
 
 // Configuracion de red, servidor y Socket.IO (v4 / EIO=4)
-const char* SERVER_HOST = "172.16.89.48";
+const char* SERVER_HOST = "172.16.184.225";
 const uint16_t SERVER_PORT = 3010;
 const char* SOCKET_PATH = "/socket.io/?modulo=arduino&EIO=4";
 const char* EVENTO_CORTE = "cable_desconectado";
 
-//const char* WIFI_SSID = "Acer Felipe";
-//const char* WIFI_PASS = "felipe2005";
-//const char* WIFI_SSID = "UAS/DOCENTES";
-//const char* WIFI_PASS = "print('estas_reprobado')";
-//const char* WIFI_SSID = "JORGE_HERRERA_H";
-//const char* WIFI_PASS = "12345678";
-const char* WIFI_SSID = "TECNM/CEN INF";
-const char* WIFI_PASS = "";
+const char* WIFI_SSID = "Acer Felipe";
+const char* WIFI_PASS = "felipe2005";
 WiFiMulti wifiMulti;
 SocketIOclient socketIO;
 QueueHandle_t colaEventos;
