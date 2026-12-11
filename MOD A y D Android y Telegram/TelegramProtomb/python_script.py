@@ -7,13 +7,13 @@ import socketio
 
 TOKEN = "8990981558:AAExkbtqg1JilrYUHVmO-oMA7R3373kQ7Bk"  #
 TG_URL = f"https://api.telegram.org/bot{TOKEN}"
-SERVER_BASE = "http://192.168.137.83:3010"
+SERVER_BASE = "http://172.16.184.225:3010"
 #SERVER_BASE = "http://localhost:3010"
 
 SERVIDOR_URL = f"{SERVER_BASE}/api/estado"
 
 # IDs de los jugadores (Artificiero con protoboard y Experto a la espera)
-ID_ARTIFICIERO = 8338452778  # Quien manda /inicia
+ID_ARTIFICIERO = 2048888975  # Quien manda /inicia
 ID_EXPERTO = 8988285896      # Quien espera el inicio de comunicacion
 
 pareja = {
@@ -249,7 +249,7 @@ def formatear_estado_hud(estado):
     return f"⏱️ Tiempo: <b>{tiempo}s</b> | Errores: <b>{errores}/{max_errores}</b>"
 
 
-def responder_comando(remitente, texto, estado=None):
+def responder_comando(remitente, texto, estado):
     cmd = texto.split()[0].lower()
     if cmd in ("/start", "/ayuda"):
         rol = "💣 Artificiero" if remitente == ID_ARTIFICIERO else "📘 Experto"
@@ -259,10 +259,7 @@ def responder_comando(remitente, texto, estado=None):
         )
         return True
     if cmd == "/tiempo":
-        if esta_activo(estado):
-            enviar_tg(remitente, formatear_estado_hud(estado))
-        else:
-            enviar_tg(remitente, "⏳ La partida aún no inicia.")
+        enviar_tg(remitente, formatear_estado_hud(estado))
         return True
     return cmd.startswith("/")
 
@@ -316,7 +313,7 @@ def bucle_intermediario(offset, estado_inicial):
             estado_actual = estado
             if not esta_activo(estado):
                 cerrar_canal(mensaje_cierre_por_resultado(estado.get("resultado")), pines)
-                return offset
+                return
 
             errores_actuales = estado.get("errores", 0)
             hubo_error = errores_actuales > errores_previos

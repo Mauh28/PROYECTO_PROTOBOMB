@@ -10,6 +10,8 @@ import com.example.myapp.SimpleActivity;
 import com.example.myapp.data.MyData;
 import com.example.myapp.data.MyJSONParser;
 
+import org.json.JSONObject;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -28,16 +30,23 @@ public class MyService extends IntentService {
 
     private ConectarMiBluetooth bt_connect = null;
     private ComunicarConBluetooth bt_comm = null;
-    private String serverIp = "192.168.137.83";
+    private String serverIp = "172.16.184.225";
+    private volatile boolean ejecutando = true;
 
     // Aby 8990981558:AAExkbtqg1JilrYUHVmO-oMA7R3373kQ7Bk 8338452778
     // Isabel 8178912720:AAGbjJ7dC-GM72qG8FVP27D8NlPL8J4GxYo 8988285896
     // mau 8714770526:AAF7xHdHR8hA7mFsGB80_hN7FIB30RC3JOI 2048888975
     private String botTel = "8990981558:AAExkbtqg1JilrYUHVmO-oMA7R3373kQ7Bk";
-    private String chatId = "8338452778";
+    private String chatId = "2048888975";
 
     public MyService() {
         super("MyService");
+    }
+
+    @Override
+    public void onDestroy() {
+        ejecutando = false;
+        super.onDestroy();
     }
 
     @SuppressLint("MissingPermission")
@@ -61,15 +70,23 @@ public class MyService extends IntentService {
             this.send("ALERTA: No se recibio ningun dispositivo Bluetooth.");
         }
 
-        MyData data = null;
-        do {
-            data = this.get_updates();
+        while (ejecutando) {
+            if (esPartidaActivaEnServidor()) {
+                Log.i(TAG, "Partida activa en servidor; pausando getUpdates para ceder turno a Python.");
+                esperarFinDePartidaEnServidor();
+                continue;
+            }
+            MyData data = this.get_updates();
             if (data == null) {
                 try {
                     Thread.sleep(1000);
                 } catch (InterruptedException ignored) {}
+                continue;
             }
-        } while (data == null || this.process(data));
+            if (!this.process(data)) {
+                break;
+            }
+        }
     }
 
     private void send(String info) {
@@ -127,6 +144,64 @@ public class MyService extends IntentService {
         } finally {
             if (conn != null) {
                 conn.disconnect();
+            }
+        }
+    }
+
+    private boolean esPartidaActivaEnServidor() {
+        String urlString = "http://" + serverIp + ":3010/api/estado";
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlString);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setUseCaches(false);
+            conn.setConnectTimeout(3000);
+            conn.setReadTimeout(3000);
+
+            int code = conn.getResponseCode();
+            if (code != 200) {
+                return false;
+            }
+
+            BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) {
+                sb.append(line);
+            }
+            br.close();
+
+            JSONObject obj = new JSONObject(sb.toString());
+            String fase = obj.optString("fase", "");
+            boolean juegoIniciado = obj.optBoolean("juegoIniciado", false);
+            boolean sinResultado = obj.isNull("resultado");
+            return "activa".equals(fase) || (juegoIniciado && sinResultado);
+        } catch (Exception e) {
+            Log.w(TAG, "esPartidaActivaEnServidor() fallo consultando " + urlString + ": " + e.getMessage());
+            return false;
+        } finally {
+            if (conn != null) {
+                conn.disconnect();
+            }
+        }
+    }
+
+    private void esperarFinDePartidaEnServidor() {
+        while (ejecutando && esPartidaActivaEnServidor()) {
+            try {
+                Thread.sleep(1000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+        if (ejecutando) {
+            // Dar margen para que python_script cierre su ultimo getUpdates(timeout=1) sin 409
+            try {
+                Thread.sleep(2500);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
             }
         }
     }
@@ -223,10 +298,11 @@ public class MyService extends IntentService {
                     boolean srvOk = enviarEstadoAlServidor(1);
                     if (srvOk) {
                         this.send("Servidor notificado: estado=1.");
+                        esperarFinDePartidaEnServidor();
+                        return true;
                     } else {
                         this.send("Aviso: Armado correcto, pero fallo la notificacion al servidor.");
                     }
-                    return false;
                 } else if (respUpper.contains("FALSE") || respUpper.equals("0")) {
                     this.send("Verifique el armado correcto.");
                 } else if (respuestaArduino.isEmpty()) {
