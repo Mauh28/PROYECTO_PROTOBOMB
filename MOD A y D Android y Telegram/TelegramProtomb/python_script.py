@@ -5,16 +5,17 @@ import time
 import requests
 import socketio
 
-TOKEN = "8990981558:AAExkbtqg1JilrYUHVmO-oMA7R3373kQ7Bk"  #
+# Configurar credenciales y red antes de ejecutar (ver MOD A y D Android y Telegram/README.md)
+TOKEN = "TU_BOT_TOKEN_AQUI"  # Token del bot generado con @BotFather
 TG_URL = f"https://api.telegram.org/bot{TOKEN}"
-SERVER_BASE = "http://172.16.184.225:3010"
+SERVER_BASE = "http://TU_IP_SERVIDOR_AQUI:3010"  # Misma IP local del servidor Node.js (MOD E)
 #SERVER_BASE = "http://localhost:3010"
 
 SERVIDOR_URL = f"{SERVER_BASE}/api/estado"
 
-# IDs de los jugadores (Artificiero con protoboard y Experto a la espera)
-ID_ARTIFICIERO = 2048888975  # Quien manda /inicia
-ID_EXPERTO = 8988285896      # Quien espera el inicio de comunicacion
+# IDs numericos de los jugadores en Telegram (Artificiero con protoboard y Experto a la espera)
+ID_ARTIFICIERO = 0  # Chat ID de J1 (quien manda INICIAR)
+ID_EXPERTO = 0      # Chat ID de J2 (quien espera el inicio de comunicacion)
 
 pareja = {
     ID_ARTIFICIERO: ID_EXPERTO,
