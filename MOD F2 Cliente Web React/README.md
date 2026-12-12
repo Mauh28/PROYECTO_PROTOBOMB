@@ -1,155 +1,112 @@
-# Protobomb — Manual del Jugador 2 (Cliente Web React)
+# MOD F2 — Manual del Jugador 2 (Cliente Web React)
 
-Cliente web desarrollado con **React 19 + Vite 7** que muestra el **manual de desactivación de cables del Jugador 2 (J2)**. La aplicación obtiene las reglas del servidor por **Socket.IO** y, como respaldo, por **HTTP (`GET /api/reglas`)**.
+Aplicación web en React + Vite que muestra el manual de desactivación de cables del Jugador 2 (J2). Las reglas se obtienen por Socket.IO y, si no hay respuesta en 2 segundos, por HTTP `GET /api/reglas`. La pantalla indica el estado de la conexión y muestra las ramas del manual según el color del primer cable.
 
-Está pensada para ejecutarse en otra computadora dentro de la misma red que el servidor de reglas.
+## 1. Entorno probado
+- **Sistema Operativo:** Windows 11
+- **IDE / Editor:** Visual Studio Code / Antigravity IDE
+- **Lenguaje / Runtime:** Node.js `v24.21.0`, npm `11.19.0` (JavaScript ES Modules / React 19)
+- **Navegador:** Chrome, Edge o Firefox actualizado
 
----
+## 2. Requisitos previos (SDKs, placas, drivers o servicios)
+- **Node.js** v20.19+ o v22.12+ (probado con `v24.21.0`) y **npm**.
+- Servidor **MOD E** (`MOD E Servidor Web NodeJS`) ejecutándose en el puerto `3010` (HTTP + Socket.IO).
+- Servicio **MySQL** de MOD E activo si el servidor lo requiere para entregar las reglas.
+- Reglas publicadas por **MOD B** (cliente Python) o por el módulo que las genere.
+- PC cliente y servidor en la **misma red local**, con el puerto `3010` permitido en el firewall.
 
-## 1. Requisitos
+## 3. Dependencias y librerías
+Todas se instalan dentro de `MOD F2 Cliente Web React` ejecutando `npm ci` (o `npm install`):
 
-| Herramienta | Versión recomendada |
-| --- | --- |
-| Node.js | 20.19+ o 22.12+ (probado con Node 24) |
-| npm | 10+ |
-| Git | Cualquier versión reciente |
-| Navegador | Chrome, Edge o Firefox actualizado |
+- **Producción:**
+  - `react == ^19.2.0`
+  - `react-dom == ^19.2.0`
+  - `socket.io-client == ^4.8.4`
+- **Desarrollo:**
+  - `vite == ^7.3.1`
+  - `@vitejs/plugin-react == ^5.1.1`
+  - `eslint == ^9.39.1`
+  - `@eslint/js == ^9.39.1`
+  - `eslint-plugin-react-hooks == ^7.0.1`
+  - `eslint-plugin-react-refresh == ^0.4.24`
+  - `globals == ^16.5.0`
+  - `@types/react == ^19.2.7`
+  - `@types/react-dom == ^19.2.3`
 
-Además necesitas:
+## 4. Configuración y credenciales (NO incluir claves reales)
+- **Red / Servidor:** por defecto `src/services/reglasApi.js` apunta a `http://172.16.184.225:3010`.
+  - **HTTP:** consulta `GET /api/reglas` como respaldo.
+  - **Socket.IO:** se conecta al mismo servidor, registra `{ modulo: 'manual_j2' }` y escucha `reglas_manual` y `reglas_publicadas`.
+- **Variables de entorno / Claves:** si el servidor corre en otra IP o en la misma PC, crea un archivo `.env` en la raíz de `MOD F2 Cliente Web React` con:
+  ```env
+  VITE_SERVER_URL=http://localhost:3010
+  ```
+  El archivo `.env.example` incluido sirve como plantilla. El `.env` es local de cada equipo y no forma parte de la entrega. *(Este módulo no requiere tokens ni credenciales privadas en el frontend).*
+- **Proxy de Vite:** si usas rutas relativas `/api`, actualiza el `target` en `vite.config.js` con la misma IP y puerto.
 
-- Estar en la **misma red** que el equipo donde corre el backend.
-- Que el **servidor de reglas esté encendido** y con las reglas publicadas.
-- Acceso al puerto del backend (por defecto `3010`).
+## 5. Cómo levantar y ejecutar el proyecto
+1. Abre PowerShell en la carpeta del módulo:
+   ```powershell
+   cd "C:\ruta al proyecto\MOD F2 Cliente Web React"
+   ```
+2. Instala las dependencias:
+   ```powershell
+   npm ci
+   ```
+   *(Si falla o no usas `package-lock.json`, usa `npm install`).*
+3. Configura el archivo `.env` con `VITE_SERVER_URL` si no usarás la IP por defecto (`172.16.184.225:3010`).
+4. Asegúrate de que **MOD E** esté corriendo (`node app.js` en el puerto `3010`) y de que las reglas estén publicadas.
+5. Arranca el cliente:
+   ```powershell
+   npm run dev
+   ```
+   - Para compartirlo en la misma red Wi-Fi / LAN:
+     ```powershell
+     npm run dev -- --host
+     ```
+     y abre la URL **`Network: http://<TU_IP>:5173/`** desde otra computadora.
+   - Si PowerShell bloquea `npm`, ejecuta `npm.cmd run dev`.
+6. Abre `http://localhost:5173` y verifica:
+   - **`🟢 Socket.IO conectado`**
+   - **`✅ Manual cargado (v1)`**
+   - Si no conecta, revisa la IP, el firewall y que MOD E esté encendido.
 
-> Vite 7 no funciona con versiones antiguas de Node. Si ves un error de versión, actualiza Node.js.
+### Scripts y verificación
+Dentro de `MOD F2 Cliente Web React`:
+- `npm run dev` — Modo desarrollo (Vite)
+- `npm run build` — Compilación de producción en `dist/`
+- `npm run preview` — Vista previa de producción
+- `npm run lint` — Verificación con ESLint
 
----
-
-## 2. Instalación en otra computadora
-
-```bash
-# 1. Clona el repositorio
-git clone <URL_DEL_REPOSITORIO>
-
-# 2. Entra a la carpeta
-cd "MOD F2 Cliente Web React"
-
-# 3. Instala las dependencias
-npm install
-
-# 4. Crea tu archivo de configuración
-#    (copia el ejemplo y ajusta la IP del servidor)
-copy .env.example .env        # Windows (CMD)
-# cp .env.example .env        # Linux / macOS
-
-# 5. Levanta el servidor de desarrollo
-npm run dev
-```
-
-Abre en el navegador la URL que muestra la terminal, normalmente:
-
-```
-http://localhost:5173
-```
-
----
-
-## 3. Configuración del servidor
-
-La URL del backend se toma de la variable de entorno `VITE_SERVER_URL`:
-
-```env
-# .env
-VITE_SERVER_URL=http://172.16.184.225:3010
-```
-
-Si no existe `.env`, el código usa el valor por defecto definido en `src/services/reglasApi.js`:
-
-```
-http://172.16.184.225:3010
-```
-
-### Cambiar la IP o el puerto
-
-Si el servidor de reglas corre en otro equipo o puerto, actualiza **dos lugares**:
-
-1. **`.env`** → `VITE_SERVER_URL=http://NUEVA_IP:NUEVO_PUERTO`
-2. **`vite.config.js`** → el `target` del proxy `/api`:
-
-```js
-server: {
-  proxy: {
-    '/api': {
-      target: 'http://NUEVA_IP:NUEVO_PUERTO',
-      changeOrigin: true,
-      rewrite: (path) => path.replace(/^\/api/, ''),
-    },
-  },
-},
-```
-
-> La app usa `VITE_SERVER_URL` de forma directa para Socket.IO y para `GET /api/reglas`. El proxy de Vite solo se utiliza si haces peticiones relativas a `/api`.
-
-### Importante sobre `.env`
-
-- Las variables `VITE_*` se **inyectan en tiempo de compilación**. Después de cambiar `.env`, reinicia `npm run dev` o vuelve a ejecutar `npm run build`.
-- El archivo `.env` **no se sube al repositorio** (está en `.gitignore`). Cada computadora debe crear el suyo a partir de `.env.example`.
-
----
-
-## 4. Scripts disponibles
-
-| Comando | Descripción |
-| --- | --- |
-| `npm run dev` | Inicia el servidor de desarrollo con recarga en caliente (HMR). |
-| `npm run build` | Compila la aplicación para producción en la carpeta `dist/`. |
-| `npm run preview` | Sirve localmente la compilación de `dist/` para probarla. |
-| `npm run lint` | Ejecuta ESLint sobre el código. |
-
-### Acceder desde otro dispositivo de la red
-
-Por defecto Vite escucha solo en `localhost`. Para exponerlo en la red local:
-
-```bash
-npm run dev -- --host
-```
-
-Luego entra desde el otro equipo usando `http://IP_DE_LA_PC:5173`.
-
----
-
-## 5. Estructura del proyecto
-
-```
+### Estructura del módulo
+```text
 MOD F2 Cliente Web React/
-├── public/
-│   └── xvite.svg
-├── src/
-│   ├── components/
-│   │   └── NodoRegla.jsx        # Renderiza condiciones SI / ENTONCES / SINO
-│   ├── services/
-│   │   └── reglasApi.js         # Socket.IO + respaldo HTTP
-│   ├── utils/
-│   │   └── formatearReglas.js   # Colores, posiciones y formateo de reglas
-│   ├── App.jsx                  # Pantalla principal del manual
-│   ├── App.css
-│   ├── index.css
-│   └── main.jsx
-├── .env.example                 # Plantilla de configuración
-├── eslint.config.js
+├── README.md
+├── .env.example
 ├── index.html
 ├── package.json
+├── package-lock.json
 ├── vite.config.js
-└── README.md
+├── eslint.config.js
+├── public/
+│   └── xvite.svg
+└── src/
+    ├── main.jsx
+    ├── App.jsx
+    ├── App.css
+    ├── index.css
+    ├── components/
+    │   └── NodoRegla.jsx
+    ├── services/
+    │   └── reglasApi.js
+    └── utils/
+        └── formatearReglas.js
 ```
 
----
-
-## 6. Cómo se comunica con el servidor
+## 6. Comunicación con el servidor
 
 ### Socket.IO
-
-La app se conecta a `VITE_SERVER_URL` con los transportes `websocket` y `polling`.
+La aplicación se conecta a `VITE_SERVER_URL` usando los transportes `websocket` y `polling`.
 
 | Evento | Dirección | Descripción |
 | --- | --- | --- |
@@ -157,21 +114,19 @@ La app se conecta a `VITE_SERVER_URL` con los transportes `websocket` y `polling
 | `registrar_cliente` | cliente → servidor | Envía `{ modulo: 'manual_j2' }`. |
 | `consultar_reglas` | cliente → servidor | Solicita las reglas con callback de respuesta. |
 | `reglas_manual` | cliente ← servidor | Recibe las reglas publicadas. |
-| `reglas_publicadas` | cliente ← servidor | Avisa que hay reglas nuevas; se vuelven a solicitar. |
+| `reglas_publicadas` | cliente ← servidor | Avisa que hay reglas nuevas y se vuelven a solicitar. |
 | `disconnect` / `connect_error` | cliente ← servidor | Manejo de desconexión y errores. |
 
 ### Respaldo HTTP
+Si Socket.IO no responde en **2 segundos**, la aplicación intenta:
 
-Si Socket.IO no responde en **2 segundos**, la app intenta:
-
-```
+```text
 GET {VITE_SERVER_URL}/api/reglas
 ```
 
 Si ambas vías fallan, se muestra el estado de error en pantalla.
 
 ### Formato esperado de las reglas
-
 El cliente acepta el objeto directamente o envuelto en `{ reglas: ... }`. Debe tener una raíz con ramas por color:
 
 ```json
@@ -192,54 +147,23 @@ El cliente acepta el objeto directamente o envuelto en `{ reglas: ... }`. Debe t
 }
 ```
 
----
-
-## 7. Compilar para producción
-
-```bash
-npm run build
-```
-
-El resultado queda en `dist/`. Puedes probarlo localmente con:
-
-```bash
-npm run preview
-```
-
-Para publicarlo, sirve la carpeta `dist/` con cualquier servidor estático (Nginx, Apache, IIS, `npx serve`, etc.). Recuerda que la URL del backend se fija al momento de compilar: configura `.env` **antes** de ejecutar `npm run build`.
-
----
-
-## 8. Solución de problemas
-
+## 7. Solución de problemas
 | Síntoma | Posible causa / solución |
 | --- | --- |
 | `🟡 Conectando Socket.IO…` indefinidamente | Backend apagado, IP/puerto incorrectos o equipos en redes distintas. Verifica con `ping 172.16.184.225` y que el puerto `3010` esté abierto. |
-| `❌ Error: HTTP 404` | El backend no tiene publicado `GET /api/reglas`. Revisa la ruta en el servidor. |
+| `❌ Error: HTTP 404` | El backend no tiene publicado `GET /api/reglas`. Revisa la ruta en MOD E. |
 | `❌ Error: Failed to fetch` | Problema de red, firewall o CORS en el backend. |
 | El manual aparece vacío | Las reglas no incluyen `raiz` o el formato es inválido. Revisa la respuesta del servidor. |
-| Error al instalar dependencias | Usa una versión de Node compatible (`node -v`) y borra `node_modules` + `package-lock.json` antes de reinstalar. |
-| Cambié `.env` y no se refleja | Reinicia `npm run dev` o vuelve a compilar; las variables `VITE_*` se leen al iniciar/compilar. |
+| Error al instalar dependencias | Usa Node.js v20.19+ o v22.12+ (`node -v`) y borra `node_modules` + `package-lock.json` antes de reinstalar. |
+| Cambié `.env` y no se refleja | Reinicia `npm run dev` o vuelve a compilar; las variables `VITE_*` se leen al iniciar o compilar. |
 | No abre desde otra PC | Ejecuta `npm run dev -- --host` y permite el puerto `5173` en el firewall. |
 
----
-
-## 9. Checklist rápido para otra computadora
-
-- [ ] Node.js 20.19+ / 22.12+ instalado.
-- [ ] Repositorio clonado.
-- [ ] `npm install` ejecutado sin errores.
+## 8. Checklist rápido para otra computadora
+- [ ] Node.js v20.19+ o v22.12+ instalado.
+- [ ] Carpeta del módulo copiada completa.
+- [ ] `npm ci` ejecutado sin errores.
 - [ ] `.env` creado con la IP correcta del servidor.
-- [ ] Backend encendido y con reglas publicadas.
+- [ ] MOD E encendido y con reglas publicadas.
 - [ ] Ambos equipos en la misma red.
 - [ ] `npm run dev` funcionando en `http://localhost:5173`.
 - [ ] Estado en pantalla: **🟢 Socket.IO conectado** y **✅ Manual cargado**.
-
----
-
-## 10. Notas
-
-- `node_modules/` y `.env` están excluidos del repositorio mediante `.gitignore`.
-- La carpeta `dist/` se genera con `npm run build`; no la edites a mano.
-- No subas credenciales ni tokens al repositorio.
-- El proyecto no incluye el backend; este cliente solo consume sus reglas.
