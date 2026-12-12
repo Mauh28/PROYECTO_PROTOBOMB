@@ -46,8 +46,8 @@ Incluye únicamente los archivos fuente (`app.js`, `config/`, `models/`, `servic
 2. **Importar la base de datos en MySQL Workbench:**
    1. Abre tu conexión local en **MySQL Workbench** (asegúrate de que el servicio MySQL esté corriendo en el puerto `3306`).
    2. En el menú superior ve a **`Server`** → **`Data Import`**.
-   3. Selecciona **`Import from Self-Contained File`** y busca tu archivo `.sql` exportado.
-   4. En **`Default Target Schema`**, elige **`tscu`** (si aún no existe, haz clic en **`New...`**, escribe `tscu` y acepta; si el `.sql` se exportó con *Include Create Schema*, lo creará automáticamente).
+   3. Selecciona **`Import from Self-Contained File`** y busca tu archivo `tscu_backup.sql` exportado.
+   4. En **`Default Target Schema`**, elige **`tscu`** (si aún no existe, haz clic en **`New...`**, escribe `tscu` y acepta; si el `tscu_backup.sql` se exportó con *Include Create Schema*, lo creará automáticamente).
    5. Haz clic en **`Start Import`**.
    - **En caso de que no se pueda importar la base de datos** (o no cuentes con el archivo de respaldo), el script SQL con la estructura vacía de las tablas (`solucion` y `reglas_manual`) se encuentra en **`MOD E Servidor Web NodeJS/script BD.sql`** ([script BD.sql](script%20BD.sql)):
      1. En MySQL Workbench abre una pestaña SQL y crea la base si no existe: `CREATE DATABASE IF NOT EXISTS tscu;`.
