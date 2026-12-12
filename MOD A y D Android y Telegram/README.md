@@ -48,7 +48,7 @@ pip install requests python-socketio websocket-client
 
 ---
 
-## 4. Configuración y credenciales (NO subir claves reales al repo)
+## 4. Configuración y credenciales 
 Los archivos del repositorio usan valores de marcador (`TU_*_AQUI` o `0`) con comentarios en cada línea para que coloques tus datos locales antes de compilar/ejecutar:
 
 - *Red / Servidor:*
