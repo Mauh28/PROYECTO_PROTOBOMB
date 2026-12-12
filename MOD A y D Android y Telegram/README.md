@@ -24,18 +24,13 @@ Módulo encargado de conectar el teléfono de J1 por Bluetooth con el ESP32 para
 
 ## 3. Dependencias y librerías
 
-### App Android (`MOD A y D Android y Telegram/AndroidProtobomb/`)
-Declaradas en `gradle/libs.versions.toml` y `app/build.gradle.kts` (descargadas automáticamente por Gradle):
+### App Android (`MOD A y D Android y Telegram/AndroidProtobomb/main/`)
+El repositorio contiene únicamente la carpeta `main/` (`java/`, `res/` y `AndroidManifest.xml`). Al crear el proyecto en Android Studio (Java 11, `minSdk 24`, `compileSdk`/`targetSdk 37`), se requieren estas dependencias estándar en `app/build.gradle.kts` / `gradle/libs.versions.toml` (descargadas automáticamente por Gradle):
 - `androidx.appcompat:appcompat:1.8.0`
 - `com.google.android.material:material:1.14.0`
 - `androidx.activity:activity-ktx:1.13.0`
 - `androidx.constraintlayout:constraintlayout:2.2.2`
 - `junit:junit:4.13.2`, `androidx.test.ext:junit:1.3.0`, `androidx.test.espresso:espresso-core:3.7.0` (pruebas)
-
-Comando de descarga/compilación desde `MOD A y D Android y Telegram/AndroidProtobomb/`:
-```powershell
-.\gradlew.bat assembleDebug
-```
 
 ### Script puente de Telegram (`MOD A y D Android y Telegram/TelegramProtomb/`)
 - `requests==2.34.2`
@@ -52,15 +47,15 @@ pip install requests python-socketio websocket-client
 Los archivos del repositorio usan valores de marcador (`TU_*_AQUI` o `0`) con comentarios en cada línea para que coloques tus datos locales antes de compilar/ejecutar:
 
 - *Red / Servidor:*
-  - En `AndroidProtobomb/app/src/main/java/com/example/myapp/background/MyService.java` y `MiPeticionREST.java`: reemplazar `serverIp = "TU_IP_SERVIDOR_AQUI"` por la IP local del servidor Node.js (puerto `3010`).
-  - En `AndroidProtobomb/app/src/main/res/xml/network_security_config.xml`: reemplazar `TU_IP_SERVIDOR_AQUI` dentro de `<domain includeSubdomains="true">TU_IP_SERVIDOR_AQUI</domain>` (junto con `android:usesCleartextTraffic="true"` en `AndroidManifest.xml`, ya configurado).
+  - En `AndroidProtobomb/main/java/com/example/myapp/background/MyService.java` y `MiPeticionREST.java`: reemplazar `serverIp = "TU_IP_SERVIDOR_AQUI"` por la IP local del servidor Node.js (puerto `3010`).
+  - En `AndroidProtobomb/main/res/xml/network_security_config.xml`: reemplazar `TU_IP_SERVIDOR_AQUI` dentro de `<domain includeSubdomains="true">TU_IP_SERVIDOR_AQUI</domain>` (junto con `android:usesCleartextTraffic="true"` en `AndroidManifest.xml`, ya configurado).
   - En `TelegramProtomb/python_script.py`: reemplazar `SERVER_BASE = "http://TU_IP_SERVIDOR_AQUI:3010"` (debe coincidir exactamente con la IP usada en Android).
 - *Variables / Claves de Telegram y API:*
   - En `MyService.java`, `MiPeticionREST.java` y `python_script.py`: reemplazar `botTel = "TU_BOT_TOKEN_AQUI"` / `TOKEN = "TU_BOT_TOKEN_AQUI"` por el token de `@BotFather`.
   - **2 Chat IDs diferentes (2 cuentas de Telegram distintas):**
     - En `MyService.java` y `MiPeticionREST.java`: reemplazar `chatId = "TU_CHAT_ID_J1_AQUI"` por el Chat ID de **J1 (Artificiero)**.
     - En `python_script.py`: reemplazar `ID_ARTIFICIERO = 0` por el Chat ID numérico de **J1** (el mismo de `chatId` en Android) e `ID_EXPERTO = 0` por el Chat ID numérico de **J2 (Experto)**. **Ambos deben ser diferentes** (`ID_ARTIFICIERO != ID_EXPERTO`), provenientes de dos cuentas/dispositivos de Telegram distintos hablando al mismo bot.
-  - En `AndroidProtobomb/app/src/main/java/com/example/myapp/background/GeminiNLP.java` (opcional, si se usa clasificación con Gemini): reemplazar `GEMINI_API_KEY = "TU_API_KEY_AQUI"` por tu clave de Google AI Studio. Si se deja como `"TU_API_KEY_AQUI"`, la app omite Gemini y usa coincidencia directa de texto (`INICIAR`).
+  - En `AndroidProtobomb/main/java/com/example/myapp/background/GeminiNLP.java` (opcional, si se usa clasificación con Gemini): reemplazar `GEMINI_API_KEY = "TU_API_KEY_AQUI"` por tu clave de Google AI Studio. Si se deja como `"TU_API_KEY_AQUI"`, la app omite Gemini y usa coincidencia directa de texto (`INICIAR`).
 
 ### Cómo crear el bot y obtener el `TOKEN` y los `chat_id` de Telegram
 1. **Crear el bot (`TOKEN`):**
@@ -90,8 +85,8 @@ Los archivos del repositorio usan valores de marcador (`TU_*_AQUI` o `0`) con co
 ## 5. Cómo levantar y ejecutar el proyecto
 
 ### A. App Android (`AndroidProtobomb`)
-1. Abrir la carpeta `MOD A y D Android y Telegram/AndroidProtobomb/` en **Android Studio** (o compilar con `.\gradlew.bat assembleDebug`).
-2. Verificar que la IP del servidor y `network_security_config.xml` coincidan con la PC donde corre `MOD E`.
+1. Crear un proyecto nuevo en **Android Studio** (*Empty Views Activity*, lenguaje **Java**, `minSdk 24`, `compileSdk`/`targetSdk 37`, package `com.example.myapp`) y reemplazar la carpeta `app/src/main/` del proyecto por `MOD A y D Android y Telegram/AndroidProtobomb/main/` (que incluye `java/`, `res/` y `AndroidManifest.xml`).
+2. Verificar que la IP del servidor y `network_security_config.xml` coincidan con la PC donde corre `MOD E`, y sincronizar Gradle (**Sync Project with Gradle Files**).
 3. Conectar el teléfono Android por USB (con depuración USB activada) y presionar **Run** para instalar el APK.
 4. En el teléfono, otorgar permisos de **Dispositivos cercanos (Bluetooth)** y **Ubicación** (obligatorios en Android 12+ para `BLUETOOTH_SCAN` / `BLUETOOTH_CONNECT`), elegir el dispositivo Bluetooth del ESP32 en la lista y dejar el servicio corriendo.
 
