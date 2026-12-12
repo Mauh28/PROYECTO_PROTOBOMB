@@ -33,7 +33,7 @@ Todas se instalan dentro de `MOD F2 Cliente Web React` ejecutando `npm ci` (o `n
   - `@types/react == ^19.2.7`
   - `@types/react-dom == ^19.2.3`
 
-## 4. Configuración y credenciales (NO incluir claves reales)
+## 4. Configuración y credenciales 
 - **Red / Servidor:** por defecto `src/services/reglasApi.js` apunta a `http://172.16.184.225:3010`.
   - **HTTP:** consulta `GET /api/reglas` como respaldo.
   - **Socket.IO:** se conecta al mismo servidor, registra `{ modulo: 'manual_j2' }` y escucha `reglas_manual` y `reglas_publicadas`.
