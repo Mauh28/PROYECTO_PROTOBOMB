@@ -7,3 +7,6 @@ downloads/
 __pycache__/
 *.pyc
 MOD C Arduino/BombaARD_POST_BTv1/CONTEXTO.md
+MOD E Servidor Web NodeJS/eslint.config.js
+MOD E Servidor Web NodeJS/package-lock.json
+MOD E Servidor Web NodeJS/package.json
